@@ -262,7 +262,12 @@ export async function placeBid({ auctionId, customerId, amount, source, idempote
     const newStatus = extension ? "extended" : auction.status;
 
     const bidRef = db.collection("auctionBids").doc();
-    const bidderDisplayId = `Bidder #${(auction.uniqueBidderCount || 0) + (isNewBidder ? 1 : 0)}`;
+    // Stable per bidder, per auction: a returning bidder reuses the number assigned on their
+    // first bid (read from bidderIndex above), not "however many unique bidders exist right now"
+    // — otherwise the same person's masked identity would appear to change between bids.
+    const bidderDisplayId = isNewBidder
+      ? `Bidder #${(auction.uniqueBidderCount || 0) + 1}`
+      : bidderIndexSnap.data().bidderDisplayId;
 
     const bidRecord = {
       auctionId,

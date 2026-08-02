@@ -115,6 +115,11 @@ service cloud.firestore {
     // display; changes always go through the backend's audited config endpoint.
     match /systemConfig/{id} { allow read: if isStaff(); allow write: if false; }
 
+    // Demo-mode only (server/lib/whatsapp.mjs only ever writes here when WHATSAPP_PROVIDER_MODE
+    // isn't cloud_api, i.e. never with real customer data): lets the local demo UI show simulated
+    // WhatsApp replies without requiring a staff login for a sales/investor demo.
+    match /demoSimulatorOutbox/{id} { allow read: if true; allow write: if false; }
+
     // Everything else defaults to fully closed. Any new collection must be added above
     // explicitly — there is no catch-all "signed in users get everything" rule anymore.
     match /{document=**} {

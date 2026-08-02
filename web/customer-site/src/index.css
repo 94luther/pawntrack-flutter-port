@@ -1,0 +1,251 @@
+:root {
+  --char-900: #0d0f0e;
+  --char-800: #14181a;
+  --char-700: #1c2225;
+  --char-600: #262e32;
+  --brass: #c9a227;
+  --brass-dim: #8a7220;
+  --ivory: #f2ede3;
+  --ivory-dim: #a9a49a;
+  --success: #5ec26a;
+  --warning: #d9903a;
+  --urgent: #dc2626;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--char-900);
+  color: var(--ivory);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font-family: inherit;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+.container {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.dim {
+  color: var(--ivory-dim);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--char-600);
+  background: var(--char-800);
+  color: var(--ivory-dim);
+  white-space: nowrap;
+}
+
+.pill--brass {
+  border-color: var(--brass-dim);
+  color: var(--brass);
+  background: rgba(201, 162, 39, 0.1);
+}
+
+.pill--success {
+  border-color: var(--success);
+  color: var(--success);
+  background: rgba(94, 194, 106, 0.1);
+}
+
+.pill--warning {
+  border-color: var(--warning);
+  color: var(--warning);
+  background: rgba(217, 144, 58, 0.12);
+}
+
+.pill--urgent {
+  border-color: var(--urgent);
+  color: #f4a3a3;
+  background: rgba(220, 38, 38, 0.14);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: 8px;
+  border: 1px solid var(--brass-dim);
+  background: var(--brass);
+  color: var(--char-900);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn--ghost {
+  background: transparent;
+  border: 1px solid var(--char-600);
+  color: var(--ivory);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  border-color: var(--brass-dim);
+}
+
+.btn--small {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+input[type="text"],
+input[type="tel"],
+input[type="number"] {
+  background: var(--char-800);
+  border: 1px solid var(--char-600);
+  color: var(--ivory);
+  border-radius: 8px;
+  padding: 11px 14px;
+  font-size: 15px;
+  font-family: var(--font-mono);
+  width: 100%;
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--brass);
+}
+
+::placeholder {
+  color: var(--ivory-dim);
+  opacity: 0.6;
+}
+
+.card {
+  background: var(--char-800);
+  border: 1px solid var(--char-600);
+  border-radius: 12px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--char-700) 25%, var(--char-600) 37%, var(--char-700) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-loading 1.4s ease infinite;
+  border-radius: 8px;
+}
+
+@keyframes skeleton-loading {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+.banner {
+  padding: 10px 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: center;
+}
+
+.banner--warning {
+  background: rgba(217, 144, 58, 0.14);
+  color: var(--warning);
+  border-bottom: 1px solid rgba(217, 144, 58, 0.3);
+}
+
+.banner--urgent {
+  background: rgba(220, 38, 38, 0.16);
+  color: #f4a3a3;
+  border-bottom: 1px solid rgba(220, 38, 38, 0.3);
+}
+
+@media (max-width: 860px) {
+  .detail-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -139,7 +139,10 @@ export async function sendWhatsAppMessage({ to, category, kind, body, template, 
       });
     }
     await outboundRef.update({ status: "sent", providerMessageId, sentAt: FieldValue.serverTimestamp() });
-    await contactRef.set({ lastOutboundAt: FieldValue.serverTimestamp() }, { merge: true });
+    await contactRef.set(
+      { lastOutboundAt: FieldValue.serverTimestamp(), ...(contactSnap.exists ? {} : { optInStatus: "unknown" }) },
+      { merge: true }
+    );
     return { skipped: false, outboundMessageId: outboundRef.id, providerMessageId };
   } catch (error) {
     await outboundRef.update({ status: "failed", error: error.message });
@@ -191,8 +194,9 @@ export async function recordDeliveryStatus({ messageId, status }) {
 export async function recordInboundMessage(event) {
   const phone = normalizePhone(event.from);
   const ref = db.collection("inboundMessages").doc(event.messageId);
+  const contactRef = db.collection("whatsappContacts").doc(phone);
   const created = await db.runTransaction(async (txn) => {
-    const existing = await txn.get(ref);
+    const [existing, contactSnap] = await Promise.all([txn.get(ref), txn.get(contactRef)]);
     if (existing.exists) return false;
     txn.set(ref, {
       whatsappContactId: phone,
@@ -206,9 +210,12 @@ export async function recordInboundMessage(event) {
       processed: false,
       processingResult: null
     });
+    // optInStatus must always be a concrete value ("unknown" default, never absent) — a missing
+    // field is silently excluded by Firestore's `!=` operator, which would make a brand-new
+    // contact invisible to the "everyone except opted-out" campaign query in auctionRoutes.mjs.
     txn.set(
-      db.collection("whatsappContacts").doc(phone),
-      { lastInboundAt: FieldValue.serverTimestamp() },
+      contactRef,
+      { lastInboundAt: FieldValue.serverTimestamp(), ...(contactSnap.exists ? {} : { optInStatus: "unknown" }) },
       { merge: true }
     );
     return true;

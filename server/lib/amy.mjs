@@ -184,9 +184,20 @@ export async function handleInboundAuctionMessage({ messageId, from, text, butto
   const pending = conversationState?.pendingDisambiguation;
   let intent = parseIntent(text, { buttonReply, listReply });
 
+  // A bare number while a disambiguation list is pending picks from that list. What happens
+  // next depends on WHY we asked — pendingAction.type carries that forward so a numbered reply
+  // to "which auction is closing today?" can never be misread as resuming an unrelated earlier
+  // bid amount (a real bug this fixes: amount used to be cached separately from the reason it
+  // was cached for, so a stale amount from an earlier bid attempt could leak into an unrelated
+  // later disambiguation and place a bid the customer never asked for).
   if (pending?.length && /^\d+$/.test((text || "").trim())) {
     const choice = pending[Number(text.trim()) - 1];
-    if (choice) intent = { type: "place_bid", auctionId: choice.auctionId, amount: pending._pendingAmount };
+    const pendingAction = conversationState?.pendingAction || { type: "view" };
+    if (choice) {
+      intent = pendingAction.type === "place_bid"
+        ? { type: "place_bid", auctionId: choice.auctionId, amount: pendingAction.amount }
+        : { type: "view_auction", auctionId: choice.auctionId };
+    }
   }
 
   const reply = async (body) => sendWhatsAppMessage({ to: customer.whatsappNumber, category: "transactional", kind: "text", body });
@@ -231,11 +242,12 @@ export async function handleInboundAuctionMessage({ messageId, from, text, butto
       if (!auction) return reply("I couldn't find that auction. Reply with the auction number, e.g. LR-A-0042.");
       if (auction.ambiguous) {
         await setConversationState(customer.whatsappNumber, {
-          pendingDisambiguation: auction.candidates.map(a => ({ auctionId: a.id }))
+          pendingDisambiguation: auction.candidates.map(a => ({ auctionId: a.id })),
+          pendingAction: { type: "view" }
         });
         return reply(disambiguationMessage(auction.candidates));
       }
-      await setConversationState(customer.whatsappNumber, { lastAuctionId: auction.id, pendingDisambiguation: null });
+      await setConversationState(customer.whatsappNumber, { lastAuctionId: auction.id, pendingDisambiguation: null, pendingAction: null });
       if (intent.type === "am_i_winning") {
         const winning = auction.currentBidderId === customer.id;
         return reply(
@@ -252,7 +264,7 @@ export async function handleInboundAuctionMessage({ messageId, from, text, butto
     case "disambiguation_choice": {
       const auction = await db.collection("auctions").doc(intent.auctionId).get();
       if (!auction.exists) return reply("Sorry, that auction is no longer available.");
-      await setConversationState(customer.whatsappNumber, { lastAuctionId: intent.auctionId, pendingDisambiguation: null });
+      await setConversationState(customer.whatsappNumber, { lastAuctionId: intent.auctionId, pendingDisambiguation: null, pendingAction: null });
       const data = auction.data();
       return reply(`${data.title} (${data.auctionNumber}) — current bid ${money(data.currentBid || data.startingPrice)}. What would you like to do?`);
     }
@@ -268,18 +280,18 @@ export async function handleInboundAuctionMessage({ messageId, from, text, butto
     case "place_bid": {
       const auction = await resolveAuctionContext(customer.whatsappNumber, intent, conversationState);
       if (!auction) return reply("I couldn't find that auction. Reply with the auction number, e.g. BID 1500 ON LR-A-0042.");
+      let amount = intent.amount;
+      if (intent.useMinimum && !auction.ambiguous) amount = minimumValidBid(auction) + (intent.plusAmount || 0);
+      if (intent.relativeIncreaseAmount && !auction.ambiguous) amount = (auction.currentBid || auction.startingPrice) + intent.relativeIncreaseAmount;
       if (auction.ambiguous) {
         await setConversationState(customer.whatsappNumber, {
           pendingDisambiguation: auction.candidates.map(a => ({ auctionId: a.id })),
-          _pendingAmount: intent.amount || null
+          pendingAction: { type: "place_bid", amount: amount || null }
         });
         return reply(disambiguationMessage(auction.candidates));
       }
-      let amount = intent.amount;
-      if (intent.useMinimum) amount = minimumValidBid(auction) + (intent.plusAmount || 0);
-      if (intent.relativeIncreaseAmount) amount = (auction.currentBid || auction.startingPrice) + intent.relativeIncreaseAmount;
       if (!amount) return reply(`How much would you like to bid on ${auction.auctionNumber}? Current bid is ${money(auction.currentBid || auction.startingPrice)}, minimum next bid is ${money(minimumValidBid(auction))}.`);
-      await setConversationState(customer.whatsappNumber, { lastAuctionId: auction.id, pendingDisambiguation: null });
+      await setConversationState(customer.whatsappNumber, { lastAuctionId: auction.id, pendingDisambiguation: null, pendingAction: null });
       return placeBidAndReply({ customer, auction, amount, reply });
     }
 

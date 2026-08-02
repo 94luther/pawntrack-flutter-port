@@ -1,0 +1,79 @@
+:root {
+  --char-900: #0d0f0e;
+  --char-800: #14181a;
+  --char-700: #1c2225;
+  --char-600: #262e32;
+  --brass: #c9a227;
+  --brass-dim: #8a7220;
+  --ivory: #f2ede3;
+  --ivory-dim: #a9a49a;
+  --success: #5ec26a;
+  --warning: #d9903a;
+  --urgent: #dc2626;
+
+  --font-display: "Fraunces", serif;
+  --font-body: "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--char-900);
+  color: var(--ivory);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+  color: var(--ivory);
+}
+
+a {
+  color: var(--brass);
+}
+
+button {
+  font-family: var(--font-body);
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+  color-scheme: dark;
+}
+
+::selection {
+  background: var(--brass-dim);
+  color: var(--char-900);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.scroll-x {
+  overflow-x: auto;
+}

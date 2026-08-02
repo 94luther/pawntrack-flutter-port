@@ -337,16 +337,19 @@ async function sendCampaignNow(campaignId, staff) {
   const templateSnap = await db.collection("messageTemplates").doc(campaign.templateId).get();
   const template = templateSnap.exists ? templateSnap.data() : null;
 
-  let recipients;
+  // Filtered in-memory rather than via a Firestore `where("optInStatus", "!=", "opted_out")`
+  // query: Firestore's `!=` silently excludes documents missing the field entirely, which would
+  // make brand-new contacts (created before ever being sent a marketing message) invisible to
+  // every campaign even though they're not actually opted out.
+  let recipientDocs = [];
   if (campaign.segment?.type === "all") {
-    recipients = await db.collection("whatsappContacts").where("optInStatus", "!=", "opted_out").get();
-  } else {
-    recipients = { docs: [] };
+    const allContacts = await db.collection("whatsappContacts").get();
+    recipientDocs = allContacts.docs.filter(d => d.data().optInStatus !== "opted_out");
   }
 
-  const stats = { targeted: recipients.docs.length, sent: 0, delivered: 0, read: 0, failed: 0, bidsGenerated: 0 };
+  const stats = { targeted: recipientDocs.length, sent: 0, delivered: 0, read: 0, failed: 0, bidsGenerated: 0 };
   const seen = new Set();
-  for (const doc of recipients.docs) {
+  for (const doc of recipientDocs) {
     const phone = doc.id;
     if (seen.has(phone)) continue; // de-dupe within a single send, protects against double-submission
     seen.add(phone);

@@ -32,14 +32,29 @@ async function nextAuctionNumber() {
   });
 }
 
+function validateCreateInput(input) {
+  if (!input.title || !String(input.title).trim()) throw new Error("A title is required.");
+  if (!input.branch) throw new Error("A branch is required.");
+  const startingPrice = Number(input.startingPrice);
+  if (!Number.isFinite(startingPrice) || startingPrice <= 0) throw new Error("startingPrice must be a positive number.");
+  if (input.reserveEnabled) {
+    const reservePrice = Number(input.reservePrice);
+    if (!Number.isFinite(reservePrice) || reservePrice <= 0) throw new Error("reservePrice must be a positive number when reserveEnabled is true.");
+  }
+  const openAtDate = input.openAt ? new Date(input.openAt) : new Date();
+  if (Number.isNaN(openAtDate.getTime())) throw new Error("openAt is not a valid date.");
+  const closeAtDate = new Date(input.closeAt);
+  if (Number.isNaN(closeAtDate.getTime())) throw new Error("closeAt is required and must be a valid date.");
+  if (closeAtDate.getTime() <= openAtDate.getTime()) throw new Error("closeAt must be after openAt.");
+  return { openAtDate, closeAtDate };
+}
+
 export async function createAuction(input, actor) {
+  const { openAtDate, closeAtDate } = validateCreateInput(input);
   const auctionNumber = await nextAuctionNumber();
   const now = Timestamp.now();
-  const openAt = input.openAt ? Timestamp.fromDate(new Date(input.openAt)) : now;
-  const closeAt = Timestamp.fromDate(new Date(input.closeAt));
-  if (closeAt.toMillis() <= openAt.toMillis()) {
-    throw new Error("closeAt must be after openAt.");
-  }
+  const openAt = Timestamp.fromDate(openAtDate);
+  const closeAt = Timestamp.fromDate(closeAtDate);
 
   const ref = db.collection("auctions").doc();
   const record = {

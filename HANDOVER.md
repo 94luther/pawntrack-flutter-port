@@ -1,7 +1,32 @@
 # Handover — Last Resort Auctions (live WhatsApp + web bidding)
 
 Written mid-build by Claude so work can continue in Codex (or a fresh Claude session) without
-re-deriving context. Read this fully before touching any file.
+re-deriving context. Read this fully before touching any file. **Updated continuously — check the
+"Live status" section first, it's the most current source of truth.**
+
+## 0. Live status (check this first)
+
+- Branch **`feature/live-auctions`** is **pushed to origin**
+  (`https://github.com/94luther/pawntrack-flutter-port`). Clone/pull it on any machine:
+  `git clone https://github.com/94luther/pawntrack-flutter-port.git && git checkout feature/live-auctions`.
+- Commit `708535a` ("Add authoritative auction bidding engine, WhatsApp Cloud API integration, and
+  locked-down security rules") contains the **complete backend** — everything in §5 below. Pushed
+  and safe to pull.
+- A background build is in progress (may still be running or may have finished by the time you
+  read this — check `git log` and `git status` for anything past `708535a` / anything uncommitted
+  under `web/`) covering: customer-facing website (`web/customer-site/`), admin console
+  (`web/admin-console/`), automated tests (`server/test/`), demo mode (`server/demo/`), and the
+  full docs suite (root-level `.md` files). If you see uncommitted work under `web/` or new files
+  at the repo root when you pick this up, that's this build landing — review it, then commit.
+- A JDK install (Temurin 21 via winget) was attempted for the Firebase emulator but had not
+  completed/verified as of this update — `java -version` still failed. Check again; if still
+  missing, install manually (`winget install --id EclipseAdoptium.Temurin.21.JDK -e`) before
+  trusting any "tests pass" claim — the emulator is required to actually run the integration
+  tests, not just write them.
+- Nothing has been merged to `main`. Nothing has been deployed to the live Firebase project
+  (`lastresort-2b8b1`). Only the `feature/live-auctions` branch has been pushed, at the user's
+  explicit request (so it's accessible from other laptops) — deployment still requires separate
+  explicit go-ahead.
 
 ## 1. Who this is for and why this exists
 
