@@ -1,17 +1,23 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Header } from "./components/Header";
-import { AuctionDetailPage } from "./pages/AuctionDetailPage";
 import { AuctionListPage } from "./pages/AuctionListPage";
+
+const AuctionDetailPage = lazy(() =>
+  import("./pages/AuctionDetailPage").then((m) => ({ default: m.AuctionDetailPage }))
+);
 
 export default function App() {
   return (
     <>
       <Header />
       <main style={{ flex: 1 }}>
-        <Routes>
-          <Route path="/" element={<AuctionListPage />} />
-          <Route path="/auctions/:id" element={<AuctionDetailPage />} />
-        </Routes>
+        <Suspense fallback={<div className="container" style={{ padding: "32px 20px" }} />}>
+          <Routes>
+            <Route path="/" element={<AuctionListPage />} />
+            <Route path="/auctions/:id" element={<AuctionDetailPage />} />
+          </Routes>
+        </Suspense>
       </main>
       <footer className="container" style={{ padding: "32px 20px", textAlign: "center" }}>
         <p className="dim mono" style={{ fontSize: 12 }}>

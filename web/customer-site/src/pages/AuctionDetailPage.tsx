@@ -3,18 +3,16 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CountdownBadge } from "../components/CountdownBadge";
 import { PhoneAuthPanel } from "../components/PhoneAuthPanel";
-import { useAuth } from "../context/AuthContext";
 import { ApiError, fetchAuction, placeBid, unwatchAuction, watchAuction } from "../lib/api";
-import { db } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import { formatClockTime, formatPula, toMillis } from "../lib/format";
-import type { BidResponse, PublicAuction, PublicBid } from "../types";
+import type { AuctionImage, BidResponse, PublicAuction, PublicBid } from "../types";
 
 const RETRY_DELAY_MS = 4000;
 const CLOSED_STATUSES = ["closed", "cancelled", "sold", "reserve_not_met"];
 
 export function AuctionDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
 
   const [auction, setAuction] = useState<PublicAuction | null>(null);
   const [recentBids, setRecentBids] = useState<PublicBid[]>([]);
@@ -91,14 +89,14 @@ export function AuctionDetailPage() {
   const isWinning = !!myBidderDisplayId && myBidderDisplayId === topBidderDisplayId;
   const isOutbid = !!myBidderDisplayId && topBidderDisplayId !== null && myBidderDisplayId !== topBidderDisplayId;
 
-  const shareUrl = useMemo(() => (typeof window !== "undefined" ? window.location.href : ""), [id]);
+  const shareUrl = useMemo(() => (typeof window !== "undefined" ? window.location.href : ""), []);
   const shareText = auction
     ? `${auction.title} — current bid ${formatPula(auction.currentBid || auction.startingPrice)} on Last Resort Auctions. ${shareUrl}`
     : shareUrl;
 
   async function toggleWatch() {
     if (!id) return;
-    if (!user) {
+    if (!auth.currentUser) {
       setPendingAction("watch");
       setShowPhoneAuth(true);
       return;
@@ -123,7 +121,7 @@ export function AuctionDetailPage() {
   async function submitBid(e?: FormEvent) {
     e?.preventDefault();
     if (!id || !auction) return;
-    if (!user) {
+    if (!auth.currentUser) {
       setPendingAction("bid");
       setShowPhoneAuth(true);
       return;
@@ -175,7 +173,7 @@ export function AuctionDetailPage() {
     );
   }
 
-  const images = auction.images?.length ? auction.images : [{ url: "" }];
+  const images: AuctionImage[] = auction.images?.length ? auction.images : [{ url: "" }];
 
   return (
     <div className="container" style={{ padding: "24px 20px 60px" }}>

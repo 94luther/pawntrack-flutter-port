@@ -133,13 +133,19 @@ export async function placeBid({ auctionId, customerId, amount, source, idempote
   const idemRef = db.collection("idempotencyKeys").doc(idempotencyKey);
   const rateLimitRef = db.collection("rateLimitCounters").doc(`bid_${customerId}`);
   const customerRef = db.collection("customers").doc(customerId);
+  const bidderIndexRef = auctionRef.collection("bidderIndex").doc(customerId);
 
   const result = await db.runTransaction(async (txn) => {
-    const [idemSnap, auctionSnap, customerSnap, rateLimitSnap] = await Promise.all([
+    // Firestore transactions require every read to happen before any write in the same
+    // transaction — reading bidderIndex here unconditionally (even though it's only used on
+    // the accept path) is what keeps that true; the alternative of reading it further down,
+    // after the rate-limit counter write below, throws at runtime on every single bid.
+    const [idemSnap, auctionSnap, customerSnap, rateLimitSnap, bidderIndexSnap] = await Promise.all([
       txn.get(idemRef),
       txn.get(auctionRef),
       txn.get(customerRef),
-      txn.get(rateLimitRef)
+      txn.get(rateLimitRef),
+      txn.get(bidderIndexRef)
     ]);
 
     if (idemSnap.exists) {
@@ -148,6 +154,15 @@ export async function placeBid({ auctionId, customerId, amount, source, idempote
 
     const now = Timestamp.now();
     const nowMs = now.toMillis();
+
+    // Also a read, also has to happen before any write — deposit requirement is only known
+    // once the auction doc is in hand, so this is the last read, still ahead of every write.
+    let depositSnap = null;
+    if (auctionSnap.exists && auctionSnap.data().verification?.depositRequired) {
+      depositSnap = await txn.get(
+        db.collection("deposits").where("auctionId", "==", auctionId).where("customerId", "==", customerId).where("status", "==", "paid").limit(1)
+      );
+    }
 
     const reject = (reason, message, extra = {}) => {
       const response = { ok: false, reason, message, ...extra };
@@ -230,13 +245,8 @@ export async function placeBid({ auctionId, customerId, amount, source, idempote
         `This auction requires ${verification.requiredTier} verification before bidding. Visit a branch to verify.`
       );
     }
-    if (verification.depositRequired) {
-      const depositSnap = await txn.get(
-        db.collection("deposits").where("auctionId", "==", auctionId).where("customerId", "==", customerId).where("status", "==", "paid").limit(1)
-      );
-      if (depositSnap.empty) {
-        return reject(REJECT_REASONS.DEPOSIT_REQUIRED, "A deposit is required before bidding on this auction.");
-      }
+    if (verification.depositRequired && (!depositSnap || depositSnap.empty)) {
+      return reject(REJECT_REASONS.DEPOSIT_REQUIRED, "A deposit is required before bidding on this auction.");
     }
 
     // --- Amount validation -------------------------------------------------------------------
@@ -253,8 +263,6 @@ export async function placeBid({ auctionId, customerId, amount, source, idempote
     }
 
     // --- Accept the bid ------------------------------------------------------------------
-    const bidderIndexRef = auctionRef.collection("bidderIndex").doc(customerId);
-    const bidderIndexSnap = await txn.get(bidderIndexRef);
     const isNewBidder = !bidderIndexSnap.exists;
 
     const extension = computeExtension(auction, nowMs);

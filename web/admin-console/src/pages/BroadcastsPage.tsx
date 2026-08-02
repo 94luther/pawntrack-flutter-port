@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "../lib/api";
 import type { Auction, Campaign, MessageTemplate } from "../lib/types";
-import { formatDateTime, titleCase } from "../lib/format";
+import { formatDateTime } from "../lib/format";
 import { campaignStatusTone, templateStatusTone } from "../lib/tones";
 import { Badge } from "../components/Badge";
 import { canManage, useAuth } from "../context/AuthContext";
