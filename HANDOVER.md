@@ -6,27 +6,42 @@ re-deriving context. Read this fully before touching any file. **Updated continu
 
 ## 0. Live status (check this first)
 
-- Branch **`feature/live-auctions`** is **pushed to origin**
-  (`https://github.com/94luther/pawntrack-flutter-port`). Clone/pull it on any machine:
-  `git clone https://github.com/94luther/pawntrack-flutter-port.git && git checkout feature/live-auctions`.
-- Commit `708535a` ("Add authoritative auction bidding engine, WhatsApp Cloud API integration, and
-  locked-down security rules") contains the **complete backend** — everything in §5 below. Pushed
-  and safe to pull.
-- A background build is in progress (may still be running or may have finished by the time you
-  read this — check `git log` and `git status` for anything past `708535a` / anything uncommitted
-  under `web/`) covering: customer-facing website (`web/customer-site/`), admin console
-  (`web/admin-console/`), automated tests (`server/test/`), demo mode (`server/demo/`), and the
-  full docs suite (root-level `.md` files). If you see uncommitted work under `web/` or new files
-  at the repo root when you pick this up, that's this build landing — review it, then commit.
-- A JDK install (Temurin 21 via winget) was attempted for the Firebase emulator but had not
-  completed/verified as of this update — `java -version` still failed. Check again; if still
-  missing, install manually (`winget install --id EclipseAdoptium.Temurin.21.JDK -e`) before
-  trusting any "tests pass" claim — the emulator is required to actually run the integration
-  tests, not just write them.
+**Build is complete and verified as of commit `a304f89` on `feature/live-auctions` (pushed to
+origin).** Everything described in the original task brief has been implemented, tested against a
+real Firestore emulator, and documented. Clone/pull on any machine:
+`git clone https://github.com/94luther/pawntrack-flutter-port.git && git checkout feature/live-auctions`.
+
+- Backend (`server/lib/`, mirrored in `apphosting/lib/`): bid engine, WhatsApp Cloud API
+  integration, Amy, auth middleware, all routes. **94 automated tests, 93 pass consistently** (1
+  intermittent failure is a documented Firestore-emulator contention ceiling under heavy
+  sequential load, not a product bug — see `TESTING.md`). A critical transaction-ordering bug in
+  `placeBid` (a write before later reads, which made every bid fail) was found by actually running
+  the tests and is fixed.
+- `web/customer-site/` and `web/admin-console/`: both built, both verified to `npm run build`
+  clean with zero TypeScript errors.
+- `server/demo/seed.mjs` and `simulate-whatsapp-cli.mjs`: both verified working against a live
+  emulator + running backend — a full WhatsApp bid ("BID 1300 ON LR-A-0002") was manually sent
+  through the real HTTP API and correctly round-tripped through Amy → the bid engine → a
+  WhatsApp-style confirmation reply.
+- Full docs suite written: `ARCHITECTURE.md`, `WHATSAPP_SETUP.md`, `META_TEMPLATE_SETUP.md`,
+  `DEPLOYMENT.md`, `SECURITY.md`, `TESTING.md`, `OPERATIONS_RUNBOOK.md`, `.env.example` (root and
+  `server/`).
+- A JDK is now available: system-installed (Temurin 21 via winget) plus a portable copy at
+  `C:\Users\94lut\AppData\Local\Temp\claude\jdk\jdk-21.0.12+8\` if the system one isn't on PATH in
+  a future session. Run emulators from `app/`: `firebase emulators:start --only firestore,auth`
+  (or `--only firestore` alone if the combined auth+firestore start hangs — this happened
+  intermittently this session; firestore-only was reliable, see `TESTING.md`).
 - Nothing has been merged to `main`. Nothing has been deployed to the live Firebase project
-  (`lastresort-2b8b1`). Only the `feature/live-auctions` branch has been pushed, at the user's
-  explicit request (so it's accessible from other laptops) — deployment still requires separate
-  explicit go-ahead.
+  (`lastresort-2b8b1`) or to real Meta WhatsApp infrastructure — only the `feature/live-auctions`
+  branch has been pushed, at the user's explicit request. Deployment requires separate explicit
+  go-ahead per `DEPLOYMENT.md`.
+- **What's genuinely left**: real Meta WhatsApp Business Platform credentials (see
+  `WHATSAPP_SETUP.md` for the exact list) to flip `WHATSAPP_PROVIDER_MODE` from `mock` to
+  `cloud_api`; a decision on which of `server/`(Cloud Run)/`apphosting/`(Firebase App Hosting) to
+  keep as the single deploy target; Firebase Hosting site creation for the two new web apps;
+  legal/compliance copy review (terms, privacy, reserve-price wording) flagged in `SECURITY.md`
+  and the final report; auth-emulator-backed tests for actual role-based (not just
+  missing-token) rejection, noted in `TESTING.md`.
 
 ## 1. Who this is for and why this exists
 
