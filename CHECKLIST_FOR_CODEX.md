@@ -85,6 +85,35 @@ Each is independently scoped so you can pick based on remaining time/credits.
    `placeBid()` calls) would catch anything the route/auth layer adds that the engine-level tests
    don't exercise.
 
+## Adversarial review pass — do this regardless of how much of the backlog above you reach
+
+Luther's usage is time-based, not token-based, so the goal is genuinely full use of one session,
+not finishing fast. Before or alongside the backlog above, review this build the way a second
+engineer would — assume nothing Claude wrote is correct until you've checked it yourself:
+
+- Re-derive the bid engine's correctness independently: read `server/lib/auctionEngine.mjs` cold,
+  write down what you think each rejection path and the accept path should do, then diff that
+  against what the code actually does and against `server/test/auctionEngine*.test.mjs`. Claude
+  already found and fixed one real bug this way (a Firestore transaction read/write ordering bug
+  that made every bid fail) — assume there are more, not zero.
+- Check every Firestore query in `server/lib/*.mjs` against `app/firestore.indexes.json` — any
+  compound query missing its composite index will work silently against the emulator (which
+  doesn't enforce indexes) and then fail at runtime against real Firestore. This class of bug is
+  easy to miss and the emulator won't warn you.
+- Re-read `app/firestore.rules` and `app/storage.rules` line by line and try to find a path a
+  malicious client could still exploit — don't just confirm the intended rules are present, try to
+  break them.
+- Check `server/lib/whatsapp.mjs`'s signature verification and idempotency logic specifically for
+  timing/edge-case issues (what happens on an empty body, a replayed webhook with a slightly
+  different payload but the same message ID, a webhook that arrives before its own opt-in record
+  exists).
+- Use whatever tools or approaches are more natural in your own environment than Claude's — if you
+  have stronger static analysis, a different linter, better TypeScript strictness checking, or
+  just a different way of reading unfamiliar code fast, use it. The goal is a genuinely
+  independent second opinion, not reproducing the same review Claude already did.
+- Log every issue found — real or suspected — in `CODEX_HANDOVER.md` (see below) even if you fix
+  it, so there's a record of what was wrong and why, not just a diff.
+
 ## When you're done (or run low on budget): write a handover back
 
 Before finishing this session, write **`CODEX_HANDOVER.md`** at the repo root — same spirit as
