@@ -5,9 +5,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import Busboy from "busboy";
-import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
+
+import { db, bucket, FieldValue, runtimeIds } from "./lib/firebaseAdmin.mjs";
+import { handleAuctionApi } from "./lib/auctionRoutes.mjs";
+import { AuthError, requireStaff, requireWriteStaff } from "./lib/auth.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const config = await readConfig();
@@ -15,25 +16,13 @@ const port = Number(process.env.PORT || config.port || 8810);
 const googleSheetId = process.env.GOOGLE_SHEET_ID || config.googleSheetId;
 const googleServiceAccountFile = process.env.GOOGLE_SERVICE_ACCOUNT_FILE || config.googleServiceAccountFile;
 const googleServiceAccountJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON || config.googleServiceAccountJson;
-const firebaseServiceAccountFile = process.env.FIREBASE_SERVICE_ACCOUNT_FILE || config.firebaseServiceAccountFile || googleServiceAccountFile;
-const firebaseServiceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || config.firebaseServiceAccountJson || googleServiceAccountJson;
-const firebaseAccount = await readServiceAccount(firebaseServiceAccountJson, firebaseServiceAccountFile);
-const firebaseProjectId = process.env.FIREBASE_PROJECT_ID || config.firebaseProjectId || firebaseAccount.project_id;
-const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID || config.firestoreDatabaseId || "(default)";
-const firebaseStorageBucket = process.env.FIREBASE_STORAGE_BUCKET || config.firebaseStorageBucket || `${firebaseProjectId}.firebasestorage.app`;
 const whatsappSendMode = process.env.WHATSAPP_SEND_MODE || config.whatsappSendMode || "link";
 const whatsappPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || config.whatsappPhoneNumberId || "";
 const whatsappTemplateName = process.env.WHATSAPP_TEMPLATE_NAME || config.whatsappTemplateName || "";
 const whatsappTemplateLanguage = process.env.WHATSAPP_TEMPLATE_LANGUAGE || config.whatsappTemplateLanguage || "en";
-const app = getApps().length
-  ? getApps()[0]
-  : initializeApp({
-      credential: cert(firebaseAccount),
-      projectId: firebaseProjectId,
-      storageBucket: firebaseStorageBucket
-    });
-const db = firestoreDatabaseId === "(default)" ? getFirestore(app) : getFirestore(app, firestoreDatabaseId);
-const bucket = getStorage(app).bucket(firebaseStorageBucket);
+// Firebase Admin (db, bucket) now initializes once in ./lib/firebaseAdmin.mjs and is imported
+// above, rather than being duplicated here — see that file for why.
+const { firebaseProjectId, firestoreDatabaseId, firebaseStorageBucket } = runtimeIds;
 let cachedToken = null;
 
 const sheetRanges = ["'Company Owned Items'!A1:AE1000", "'OS Debts'!A1:AG999", "'Active Pawns'!A1:AG991", "'Damaged goods'!A1:Z1000"];
@@ -608,6 +597,12 @@ export async function handleApiRequest(req, res) {
   if (req.method === "OPTIONS") return sendJson(res, 200, { ok: true });
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
+
+    // Auction/WhatsApp/admin-console routes live in lib/auctionRoutes.mjs. They carry their
+    // own auth checks (requireStaff/requireCustomerPhone/requireInternalSecret), so this just
+    // dispatches and returns if handled.
+    if (await handleAuctionApi(req, res, url)) return;
+
     if (url.pathname === "/api/health") {
       return sendJson(res, 200, {
         ok: true,
@@ -618,31 +613,43 @@ export async function handleApiRequest(req, res) {
         firestoreDatabaseId
       });
     }
+    // Everything below this line is the pre-existing loan/inventory ledger bridge. It was
+    // previously unauthenticated (any client could write the ledger); requireStaff/
+    // requireWriteStaff below close that gap without changing behaviour for real staff logins.
     if (url.pathname === "/api/import/sheets-to-firestore" && req.method === "POST") {
+      await requireWriteStaff(req);
       return sendJson(res, 200, { ok: true, data: await importSheetsToFirestore("manual_import") });
     }
     if (url.pathname === "/api/sheet-data" && req.method === "GET") {
+      await requireStaff(req);
       return sendJson(res, 200, { ok: true, data: await getFirestoreSheetData() });
     }
     if (url.pathname === "/api/sheet-batch-update" && req.method === "POST") {
+      await requireWriteStaff(req);
       const payload = await readBody(req);
       return sendJson(res, 200, { ok: true, result: await firestoreFirstBatchUpdate(payload.updates || [], payload.metadata || {}) });
     }
     if (url.pathname === "/api/inventory-sale" && req.method === "POST") {
+      await requireWriteStaff(req);
       const payload = await readBody(req);
       await recordInventorySale(payload.item || {});
       return sendJson(res, 200, { ok: true, result: await firestoreFirstBatchUpdate(payload.updates || [], { type: "inventory_sale", item: payload.item }), sale: payload.item });
     }
     if (url.pathname === "/api/whatsapp-reminder" && req.method === "POST") {
+      await requireWriteStaff(req);
       const payload = await readBody(req);
       return sendJson(res, 200, { ok: true, ...await recordWhatsappReminder(payload) });
     }
     if (url.pathname.startsWith("/api/upload/") && req.method === "POST") {
+      await requireWriteStaff(req);
       const kind = url.pathname.split("/").pop();
       return sendJson(res, 200, { ok: true, upload: await handleUpload(req, kind) });
     }
     return sendJson(res, 404, { error: "Not found" });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return sendJson(res, error.status, { error: error.message });
+    }
     await db.collection("syncJobs").add(cleanForFirestore({
       kind: "error",
       status: "failed",

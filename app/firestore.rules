@@ -1,13 +1,124 @@
 rules_version = '2';
 
+// PawnTrack + Last Resort Auctions — Firestore security rules.
+//
+// Core principle: the auction/WhatsApp system is server-authoritative. Every collection that
+// holds a bid, a balance, a payment state, or a customer's identity is write:false for ALL
+// clients — only the backend (Firebase Admin SDK, which bypasses these rules entirely) may
+// write it. That is deliberate: it means even a fully compromised browser or a spoofed request
+// cannot forge a bid, a payment confirmation, or a winner record, because the client was never
+// granted write access to begin with. See docs/SECURITY.md for the reasoning.
+//
+// Staff access is role-gated via a Firestore lookup on `staffUsers/{uid}` rather than custom
+// claims, because this project has no Cloud Functions deployment to mint claims. If that changes,
+// migrate to `request.auth.token.role` for lower read cost.
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function signedIn() {
       return request.auth != null;
     }
 
+    function staffDoc() {
+      return get(/databases/$(database)/documents/staffUsers/$(request.auth.uid));
+    }
+
+    function isStaff() {
+      return signedIn() && staffDoc().data.role in ['owner', 'manager', 'staff', 'viewer'];
+    }
+
+    function isReadWriteStaff() {
+      return signedIn() && staffDoc().data.role in ['owner', 'manager', 'staff'];
+    }
+
+    function isManagerOrOwner() {
+      return signedIn() && staffDoc().data.role in ['owner', 'manager'];
+    }
+
+    function isOwner() {
+      return signedIn() && staffDoc().data.role == 'owner';
+    }
+
+    // ---------------------------------------------------------------------
+    // Existing PawnTrack ledger — tightened from "any signed-in user" to
+    // "a staff account with a role record". Behaviour for legitimate staff
+    // logins is unchanged; a stray Firebase Auth account with no staffUsers
+    // doc now gets nothing instead of full read/write.
+    // ---------------------------------------------------------------------
+    match /customers/{id} { allow read, write: if isReadWriteStaff(); }
+    match /loans/{id} { allow read, write: if isReadWriteStaff(); }
+    match /items/{id} { allow read, write: if isReadWriteStaff(); }
+    match /repayments/{id} { allow read, write: if isReadWriteStaff(); }
+    match /inventory/{id} { allow read, write: if isReadWriteStaff(); }
+    match /sales/{id} { allow read, write: if isReadWriteStaff(); }
+    match /riskScores/{id} { allow read, write: if isReadWriteStaff(); }
+    match /whatsappMessages/{id} { allow read, write: if isReadWriteStaff(); }
+    match /voiceCommands/{id} { allow read, write: if isReadWriteStaff(); }
+    match /syncJobs/{id} { allow read: if isStaff(); allow write: if false; }
+    match /sheetSnapshots/{id} { allow read: if isStaff(); allow write: if false; }
+    match /storageUploads/{id} { allow read: if isStaff(); allow write: if false; }
+
+    // staffUsers: staff can read the roster (needed for the admin UI); only an owner may change
+    // a role, and nobody edits their own role document via the client.
+    match /staffUsers/{uid} {
+      allow read: if isStaff();
+      allow write: if isOwner() && request.auth.uid != uid;
+    }
+
+    // auditLog is written exclusively by the backend so the actor/source tag can't be forged.
+    match /auditLog/{id} { allow read: if isStaff(); allow write: if false; }
+
+    // ---------------------------------------------------------------------
+    // Auctions — authoritative documents. Staff can read full detail
+    // (including reserve price); nobody writes from a client, ever.
+    // ---------------------------------------------------------------------
+    match /auctions/{id} { allow read: if isStaff(); allow write: if false; }
+    match /auctionBids/{id} { allow read: if isStaff(); allow write: if false; }
+    match /idempotencyKeys/{id} { allow read: if isStaff(); allow write: if false; }
+    match /auctionWatchers/{id} { allow read: if isStaff(); allow write: if false; }
+    match /auctionExtensions/{id} { allow read: if isStaff(); allow write: if false; }
+    match /winners/{id} { allow read: if isStaff(); allow write: if false; }
+    match /deposits/{id} { allow read: if isStaff(); allow write: if false; }
+    match /payments/{id} { allow read: if isStaff(); allow write: if false; }
+    match /collections/{id} { allow read: if isStaff(); allow write: if false; }
+    match /disputes/{id} { allow read: if isStaff(); allow write: if false; }
+    match /riskFlags/{id} { allow read: if isStaff(); allow write: if false; }
+
+    // Public projection — this is what the customer-facing website actually reads. It contains
+    // no reserve price, no customer identity, no internal notes: only what a bidder is meant to
+    // see. Maintained exclusively by the backend, mirrored on every authoritative write.
+    match /auctionsPublic/{id} {
+      allow read: if true;
+      allow write: if false;
+
+      match /publicBids/{bidId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // WhatsApp / campaign infrastructure — staff (manager+) can read for the
+    // admin dashboard; only the backend writes, so delivery/read receipts and
+    // opt-out state can't be spoofed from a browser.
+    // ---------------------------------------------------------------------
+    match /whatsappContacts/{id} { allow read: if isStaff(); allow write: if false; }
+    match /messageTemplates/{id} { allow read: if isStaff(); allow write: if false; }
+    match /campaigns/{id} { allow read: if isStaff(); allow write: if false; }
+    match /campaignRecipients/{id} { allow read: if isStaff(); allow write: if false; }
+    match /outboundMessages/{id} { allow read: if isStaff(); allow write: if false; }
+    match /inboundMessages/{id} { allow read: if isManagerOrOwner(); allow write: if false; }
+    match /webhookEvents/{id} { allow read: if isManagerOrOwner(); allow write: if false; }
+
+    // Global tunables (anti-sniping defaults, rate limits, legal links). Read for staff UI
+    // display; changes always go through the backend's audited config endpoint.
+    match /systemConfig/{id} { allow read: if isStaff(); allow write: if false; }
+
+    // Everything else defaults to fully closed. Any new collection must be added above
+    // explicitly — there is no catch-all "signed in users get everything" rule anymore.
     match /{document=**} {
-      allow read, write: if signedIn();
+      allow read, write: if false;
     }
   }
 }
