@@ -36,3 +36,61 @@ Read `HANDOVER.md` first for full context. This is the short actionable version.
 - Keep `server/lib/` and `apphosting/lib/` byte-identical for every file you touch
 - No deploy to `lastresort-2b8b1` or merge to `main` without Luther's explicit go-ahead
 - Pula formatting `P1,500`, no em dashes in customer copy, no comments unless genuinely non-obvious
+
+## Extended backlog — use this to fill a full session, in rough priority order
+
+If you finish the "what's actually left" section above and still have budget, work through these.
+Each is independently scoped so you can pick based on remaining time/credits.
+
+1. **Auth-emulator test coverage.** Get `firebase emulators:start --only firestore,auth` running
+   reliably (it was flaky combined this session — investigate why, e.g. port/hub contention, and
+   fix properly rather than working around it). Then extend `server/test/auth.test.mjs` with real
+   minted tokens: a valid non-staff customer token hitting an admin route (expect 403), a valid
+   `viewer`-role token hitting a write route gated to `staff`+ (expect 403), a valid `owner` token
+   succeeding everywhere.
+2. **Missing manual scenarios → automated.** Per `TESTING.md` §3's "Not yet covered" rows:
+   non-payment/deadline-passed flow, opted-out customer excluded from a campaign send, WhatsApp
+   provider failure handling (mock `graphSend` throwing), duplicate campaign submission guard.
+3. **Firebase Hosting multi-site deploy config.** Add hosting targets for `web/customer-site` and
+   `web/admin-console` to `app/firebase.json` (or wherever makes sense given the two-deploy-target
+   situation — read `ARCHITECTURE.md` §on dual deploy targets first), with `firebase target:apply`
+   instructions written into `DEPLOYMENT.md`. Don't actually run `firebase deploy` — Luther deploys
+   himself per the rules above; just get the config ready and documented.
+4. **KYC photo storage migration** (flagged in `SECURITY.md` as a known limitation): move
+   `customer-photo`/`id-photo`/`item-photo` off permanent Storage download tokens onto backend-
+   generated short-lived signed URLs, matching the pattern already used for `payment-proof` /
+   `dispute-evidence`. This touches the existing Flutter app's image display code too — read how
+   `app/lib/services/pawntrack_api.dart` currently consumes these URLs before changing the shape.
+5. **Admin console gaps**: no `GET /api/admin/payments|collections` list endpoint exists yet — the
+   admin console currently reads those collections directly via the Firestore client SDK as a
+   workaround (see `web/admin-console/src/pages/PaymentsPage.tsx`). Add proper list endpoints in
+   `auctionRoutes.mjs` and switch the frontend to use them, for consistency with every other admin
+   list view.
+6. **Customer-site watchlist persistence**: watch state is currently optimistic/local-only and
+   resets on page refresh because there's no `GET` endpoint to check existing watches on load. Add
+   `GET /api/auctions/:id/watch-status` (customer-authed) and wire it into
+   `AuctionDetailPage.tsx`'s initial load.
+7. **Bundle size**: both web apps warn on a >500KB main chunk (mostly Firebase SDK). Investigate
+   code-splitting Firebase Auth/Firestore imports, or lazy-loading Phone Auth on the customer site
+   specifically (it's only needed once a visitor tries to bid/watch, not on first paint) — this
+   matters more for `web/customer-site` given the "fast on Botswana mobile networks" requirement
+   than for the internal admin console.
+8. **Message template Meta submission prep**: `META_TEMPLATE_SETUP.md` has drafted template text.
+   Cross-check each one against the current Meta template component/variable requirements (this
+   changes over time — check Meta's docs directly rather than trusting the draft is still 100%
+   current) and flag anything that would fail submission as currently worded.
+9. **Load/perf pass**: nothing in this codebase has been profiled under realistic concurrent load
+   beyond the 25-bidder Firestore-transaction stress test. If time allows, a rough load test of the
+   HTTP layer itself (many concurrent `POST /api/auctions/:id/bid` requests, not just direct
+   `placeBid()` calls) would catch anything the route/auth layer adds that the engine-level tests
+   don't exercise.
+
+## When you're done (or run low on budget): write a handover back
+
+Before finishing this session, write **`CODEX_HANDOVER.md`** at the repo root — same spirit as
+`HANDOVER.md`, but from you back to whoever (Claude or a human) picks this up next. Include: what
+you actually completed from this list (not just attempted), exact current test pass/fail counts,
+any new bugs found and whether fixed, any decisions you made that deviate from this checklist and
+why, and an updated "what's actually left" list. Commit and push it to `feature/live-auctions`
+(or a new branch if you prefer — note which in the handover) before stopping, so nothing is lost
+even if the session ends abruptly.
