@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PawnTrack Financial Forecasting</title>
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+<script crossorigin src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+<script crossorigin src="https://unpkg.com/@babel/standalone@7.26.10/babel.min.js"></script>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #121b2e;
+    --panel-2: #17223a;
+    --line: #24304c;
+    --text: #e8eefc;
+    --muted: #93a3c4;
+    --accent: #2dd4a7;
+    --amber: #f5b653;
+    --red: #f2647c;
+    --blue: #5aa2f7;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 500px at 80% -10%, #16233f 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  #root { max-width: 1280px; margin: 0 auto; padding: 20px 22px 60px; }
+  header.app { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; margin-bottom: 6px; }
+  .brand { font-size: 13px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  h1 { font-size: 28px; margin: 2px 0 4px; font-weight: 650; }
+  h2 { font-size: 19px; margin: 26px 0 12px; font-weight: 650; }
+  h3 { font-size: 15px; margin: 18px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+  .status-line { width: 100%; color: var(--muted); font-size: 13px; }
+  .status-line.live { color: var(--accent); }
+  nav.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 18px; }
+  nav.tabs button {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--line);
+    border-radius: 999px; padding: 8px 18px; font-size: 14px; cursor: pointer; font-weight: 600;
+  }
+  nav.tabs button.active { background: var(--accent); border-color: var(--accent); color: #04281d; }
+  nav.tabs button:hover:not(.active) { color: var(--text); border-color: var(--muted); }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .stat {
+    background: linear-gradient(160deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  }
+  .stat span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; letter-spacing: .4px; }
+  .stat strong { font-size: 20px; font-weight: 700; }
+  .stat.good strong { color: var(--accent); }
+  .stat.warn strong { color: var(--amber); }
+  .stat.bad strong { color: var(--red); }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 18px; margin-bottom: 16px; overflow-x: auto;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  td.num, th.num { text-align: right; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .pill.low { background: rgba(45,212,167,.15); color: var(--accent); }
+  .pill.medium { background: rgba(245,182,83,.15); color: var(--amber); }
+  .pill.high { background: rgba(242,100,124,.16); color: var(--red); }
+  .pill.overdue { background: rgba(242,100,124,.16); color: var(--red); }
+  .pill.due { background: rgba(90,162,247,.16); color: var(--blue); }
+  .pill.open { background: rgba(147,163,196,.14); color: var(--muted); }
+  .pill.sold { background: rgba(45,212,167,.15); color: var(--accent); }
+  button.action {
+    background: var(--accent); color: #04281d; border: none; border-radius: 10px;
+    padding: 9px 16px; font-weight: 700; cursor: pointer; font-size: 13.5px;
+  }
+  button.action.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+  button.action.danger { background: var(--red); color: #2c0410; }
+  button.action:disabled { opacity: .5; cursor: default; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  input, select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 12px; font-size: 14px;
+  }
+  input:focus { outline: 1px solid var(--accent); }
+  label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 12px 0; }
+  .ai-status { color: var(--accent); font-size: 13px; margin: 8px 0; }
+  .analysis {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px; white-space: pre-wrap; line-height: 1.55; font-size: 14px; margin-top: 10px;
+  }
+  .notice { color: var(--amber); font-size: 13px; margin: 8px 0; }
+  .notice.ok { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .voice-log { max-height: 180px; overflow-y: auto; font-size: 13px; color: var(--muted); }
+  .voice-log div { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .chart-box { min-height: 260px; }
+  .row-click { cursor: pointer; }
+  .row-click:hover td { background: rgba(90,162,247,.06); }
+  .selected td { background: rgba(45,212,167,.08); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="env,react">
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+const {
+  ResponsiveContainer, LineChart, Line, AreaChart, Area, BarChart, Bar,
+  PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+} = Recharts;
+
+/* ------------------------------------------------------------------ *
+ *  NEW ONE snapshot                                                   *
+ *  Synced from the "NEW ONE" Google Sheet. `row` is the 1-based sheet *
+ *  row so live write-backs target the exact cell range.               *
+ * ------------------------------------------------------------------ */
+const SHEET_NAME = "NEW ONE";
+const BACKEND = ""; // same-origin backend (pawntrack-ai-bridge); falls back to local preview
+
+const COMPANY_ITEMS = [
+  { row: 2,  category: "TV",                product: "4K 55 INCH FRAMELESS SMART",     damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 2500,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 3,  category: "KITCHEN APPLIANCE", product: "MICROWAVE",                      damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 500,   amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 4,  category: "LAPTOP",            product: "HP G9",                          damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 1500,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 5,  category: "Laptop",            product: "Hp",                             damages: "Non",    listed: "Listed", listDate: null,         listAmount: 1800,  amountPaid: null, sellAmount: null, location: null },
+  { row: 6,  category: "LAPTOP",            product: "ACER ASPRA LITE 14",             damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 2600,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 7,  category: "CAMERA LENS",       product: "CANON RF 35MM F1.8",             damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 7900,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 8,  category: "SMARTWATCH",        product: "IWATCH SERIES 8",                damages: "iCloud", listed: "Listed", listDate: "10/05/2026", listAmount: 2000,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 9,  category: "SMARTWATCH",        product: "IWATCH SERIES 9",                damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 5500,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 10, category: "SMARTWATCH",        product: "IWATCH SERIES 10",               damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 6100,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 11, category: "TV",                product: "MULLER 39INCH",                  damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 1500,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 12, category: "TV",                product: "HISENSE 42 INCH",                damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 2200,  amountPaid: null, sellAmount: null, location: "Keiths" },
+  { row: 13, category: "TV",                product: "40 INCH TV",                     damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 2200,  amountPaid: null, sellAmount: null, location: "Keiths" },
+  { row: 14, category: "FRIDGE",            product: "2 DOOR DEFY",                    damages: "none",   listed: "Listed", listDate: "10/05/2026", listAmount: 4300,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 15, category: "PHONE",             product: "IPHONE 15 PRO MAX",              damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 10000, amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 16, category: "LAPTOP",            product: "HP DESK AND SONY MONITOR",       damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 1000,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 17, category: "Console",           product: "PS4 slim, 1 controller",         damages: "None",   listed: "Listed", listDate: "10/05/2026", listAmount: 2800,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 18, category: "Kitchen appliance", product: "Pressure cooker",                damages: "None",   listed: "Listed", listDate: "11/05/2026", listAmount: 2000,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 19, category: "Game",              product: "Nba2k19",                        damages: "None",   listed: "Listed", listDate: "11/05/2026", listAmount: 200,   amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 20, category: "Game",              product: "GTA 5",                          damages: "None",   listed: "Listed", listDate: "11/05/2026", listAmount: 300,   amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 21, category: "Kitchen appliance", product: "Air fryer",                      damages: "None",   listed: "Listed", listDate: "13/05/2026", listAmount: 1500,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 22, category: "Phone",             product: "IPhone 13 Pro Max",              damages: "None",   listed: "Listed", listDate: "20/05/2026", listAmount: 6800,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 23, category: "Phone",             product: "Redmi phone",                    damages: "None",   listed: "Listed", listDate: null,         listAmount: 900,   amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 24, category: "Watch",             product: "HUAWEI watch gt 3",              damages: "None",   listed: "Listed", listDate: "27/05/2026", listAmount: 1200,  amountPaid: null, sellAmount: null, location: "Tlokweng" },
+  { row: 25, category: "TV",                product: "75 inch TV",                     damages: null,     listed: null,     listDate: null,         listAmount: 6500,  amountPaid: null, sellAmount: null, location: null },
+  { row: 26, category: "Car",               product: "TOYOTA COROLLA CAR",             damages: null,     listed: null,     listDate: null,         listAmount: null,  amountPaid: null, sellAmount: null, location: null },
+  { row: 27, category: "TV",                product: "Smart Tv 75 inch",               damages: null,     listed: null,     listDate: null,         listAmount: 2200,  amountPaid: null, sellAmount: null, location: null },
+  { row: 28, category: "Console",           product: "PS4 pro and 3 games (1pad)",     damages: null,     listed: null,     listDate: null,         listAmount: null,  amountPaid: null, sellAmount: null, location: null },
+  { row: 29, category: "Phone",             product: "Iphone14",                       damages: null,     listed: null,     listDate: null,         listAmount: null,  amountPaid: null, sellAmount: null, location: null },
+  { row: 30, category: "Laptop",            product: "Lenovo laptop idea pad",         damages: null,     listed: null,     listDate: null,         listAmount: null,  amountPaid: null, sellAmount: null, location: null },
+  { row: 31, category: "Fridge",            product: "Deep freezer",                   damages: null,     listed: null,     listDate: null,         listAmount: 3000,  amountPaid: null, sellAmount: null, location: null },
+  { row: 32, category: "Speaker",           product: "Jbl grip speaker",               damages: null,     listed: null,     listDate: null,         listAmount: 1000,  amountPaid: null, sellAmount: null, location: null },
+];
+
+const OS_DEBTS = [
+  { row: 2,  client: "Keith",  loanAmount: 4000, payback: "4000",           dateGiven: "30-May-2026", dueDate: "30 Aug 2026", amountPaid: 0 },
+  { row: 3,  client: "Rose",   loanAmount: 500,  payback: "500",            dateGiven: "25-Apr-2026", dueDate: "12 May 2026", amountPaid: 0 },
+  { row: 4,  client: "Killa",  loanAmount: null, payback: "10 vapes + 500", dateGiven: null,          dueDate: null,          amountPaid: 250 },
+  { row: 5,  client: "Kabo",   loanAmount: 1900, payback: "1900",           dateGiven: "10-May-2026", dueDate: "31 May 2026", amountPaid: 1600 },
+  { row: 6,  client: "Eugene", loanAmount: 480,  payback: "480",            dateGiven: "12-May-2026", dueDate: "31 May 2026", amountPaid: 450 },
+  { row: 7,  client: "Letso",  loanAmount: 1500, payback: "2300",           dateGiven: "23-May-2026", dueDate: "5 Jun 2026",  amountPaid: 0 },
+  { row: 8,  client: "Letso",  loanAmount: 500,  payback: "750",            dateGiven: "26-May-2026", dueDate: "5 Jun 2026",  amountPaid: 0 },
+  { row: 9,  client: "Archie", loanAmount: 3000, payback: "5400",           dateGiven: "30-May-2026", dueDate: "17 Jun 2026", amountPaid: 0 },
+  { row: 10, client: "Archie", loanAmount: 160,  payback: "160",            dateGiven: null,          dueDate: null,          amountPaid: 0 },
+  { row: 11, client: "Sosa",   loanAmount: 8000, payback: "8500",           dateGiven: null,          dueDate: null,          amountPaid: 0 },
+  { row: 12, client: "Phenyo", loanAmount: 1350, payback: "1350",           dateGiven: null,          dueDate: null,          amountPaid: 0 },
+  { row: 13, client: "Phenyo", loanAmount: 6500, payback: "6500",           dateGiven: null,          dueDate: null,          amountPaid: 0 },
+];
+
+const ACTIVE_PAWNS = [
+  { row: 2,  client: null, item: "CPU, food equipment",                                            loanAmount: 1400, interest: 1400, payback: "2800", dateGiven: null,          dueDate: "30 Jun 2026", amountPaid: 0 },
+  { row: 3,  client: null, item: "Iphone14, Lenovo laptop idea pad",                               loanAmount: 3000, interest: 2200, payback: "5200", dateGiven: null,          dueDate: "4 Jun 2026",  amountPaid: 0 },
+  { row: 4,  client: null, item: "Packard bell",                                                   loanAmount: 500,  interest: 300,  payback: "800",  dateGiven: null,          dueDate: "15 Jun 2026", amountPaid: 0 },
+  { row: 5,  client: null, item: "Dining table (6 chairs), MacBook Air 2019, TV Hisense 50 inches", loanAmount: 3500, interest: 2450, payback: "5950", dateGiven: null,          dueDate: "16 Jun 2026", amountPaid: 0 },
+  { row: 6,  client: null, item: "Acer laptop",                                                    loanAmount: 1000, interest: 600,  payback: "1600", dateGiven: null,          dueDate: "19 Jun 2026", amountPaid: 0 },
+  { row: 7,  client: null, item: "Projector",                                                      loanAmount: 300,  interest: 200,  payback: "500",  dateGiven: null,          dueDate: "18 Jun 2026", amountPaid: 0 },
+  { row: 8,  client: null, item: "Satellite phone",                                                loanAmount: 1500, interest: 500,  payback: "2000", dateGiven: null,          dueDate: "16 Jun 2026", amountPaid: 0 },
+  { row: 9,  client: null, item: "Tecno phone",                                                    loanAmount: 300,  interest: 200,  payback: "500",  dateGiven: null,          dueDate: "21 Jun 2026", amountPaid: 0 },
+  { row: 10, client: null, item: "2Door fridge",                                                   loanAmount: 3000, interest: 2000, payback: "5000", dateGiven: "10-Jun-2026", dueDate: "25 Jun 2026", amountPaid: 0 },
+];
+
+const DAMAGED_GOODS = [
+  { row: 2, item: "TV",     description: "Sky 40 inch",            value: 1500, status: "Damaged" },
+  { row: 3, item: "Laptop", description: "Lenovo idea pad flex 3", value: 2500, status: "Stolen" },
+  { row: 4, item: "Laptop", description: "Lenovo idea pad 15 inch", value: 3100, status: "Damaged" },
+  { row: 5, item: "Laptop", description: "Lenovo idea pad",        value: 3000, status: "Stolen" },
+];
+
+/* ------------------------------ helpers ------------------------------ */
+const MONTHS = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+
+function parseAmount(value) {
+  if (value == null) return 0;
+  if (typeof value === "number") return value;
+  const match = String(value).match(/-?\d[\d,]*\.?\d*/);
+  return match ? Number(match[0].replace(/,/g, "")) : 0;
+}
+
+function parseSheetDate(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  let m = text.match(/^(\d{1,2})[\/](\d{1,2})[\/](\d{4})$/); // dd/mm/yyyy
+  if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  m = text.match(/^(\d{1,2})[\s-]([A-Za-z]{3,})[\s-](\d{4})$/); // 30-May-2026 / 30 Aug 2026
+  if (m && MONTHS[m[2].slice(0, 3).toLowerCase()] != null) {
+    return new Date(Number(m[3]), MONTHS[m[2].slice(0, 3).toLowerCase()], Number(m[1]));
+  }
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function fmtP(value) {
+  const n = Math.round(Number(value) || 0);
+  return "P " + n.toLocaleString("en-GB");
+}
+function fmtDate(date) {
+  if (!date) return "—";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function fmtPct(value) { return `${Math.round((Number(value) || 0) * 100)}%`; }
+function dayDiff(a, b) { return Math.round((a.getTime() - b.getTime()) / 86400000); }
+function normCategory(raw) {
+  const c = String(raw || "Other").trim().toLowerCase();
+  if (c.includes("tv")) return "TV";
+  if (c.includes("laptop")) return "Laptop";
+  if (c.includes("phone")) return "Phone";
+  if (c.includes("watch")) return "Watch";
+  if (c.includes("kitchen")) return "Kitchen appliance";
+  if (c.includes("console") || c.includes("game")) return c.includes("console") ? "Console" : "Game";
+  if (c.includes("fridge")) return "Fridge";
+  if (c.includes("camera")) return "Camera lens";
+  if (c.includes("speaker")) return "Speaker";
+  if (c.includes("car")) return "Car";
+  return raw ? String(raw).trim() : "Other";
+}
+
+/* Build a unified loan book out of OS Debts + Active Pawns. */
+function buildLoans(osDebts, activePawns) {
+  const os = osDebts.map((d, i) => ({
+    id: `os-${d.row}`, source: "OS Debts", sheetRow: d.row,
+    label: d.client || `Row ${d.row}`, client: d.client, item: null,
+    loanAmount: parseAmount(d.loanAmount),
+    payback: parseAmount(d.payback),
+    amountPaid: parseAmount(d.amountPaid),
+    dateGiven: parseSheetDate(d.dateGiven), dueDate: parseSheetDate(d.dueDate),
+  }));
+  const pawns = activePawns.map((p) => ({
+    id: `pawn-${p.row}`, source: "Active Pawns", sheetRow: p.row,
+    label: p.client || p.item || `Row ${p.row}`, client: p.client, item: p.item,
+    loanAmount: parseAmount(p.loanAmount),
+    payback: parseAmount(p.payback),
+    amountPaid: parseAmount(p.amountPaid),
+    dateGiven: parseSheetDate(p.dateGiven), dueDate: parseSheetDate(p.dueDate),
+  }));
+  return os.concat(pawns).map((l) => ({ ...l, remaining: Math.max(0, l.payback - l.amountPaid) }));
+}
+
+function riskScore(loan, today) {
+  let score = 0;
+  const overdueDays = loan.dueDate ? Math.max(0, dayDiff(today, loan.dueDate)) : 0;
+  if (overdueDays > 30) score += 40; else if (overdueDays > 7) score += 30; else if (overdueDays > 0) score += 20;
+  if (loan.amountPaid > 0 && loan.remaining > 0) score += 10;               // partial payment
+  if (overdueDays > 0 && loan.amountPaid === 0) score += 20;                // missed payment entirely
+  if (loan.loanAmount >= 5000) score += 20; else if (loan.loanAmount >= 2000) score += 10;
+  if (!loan.dueDate) score += 10;                                           // no agreed due date
+  const level = score >= 50 ? "high" : score >= 25 ? "medium" : "low";
+  return { score, level, overdueDays };
+}
+
+/* ------------------------------ charts ------------------------------ */
+const CHART_COLORS = ["#2dd4a7", "#5aa2f7", "#f5b653", "#f2647c", "#a78bfa", "#4fd1e0", "#e08fd0", "#9bd36a", "#f08b52", "#7f95c9", "#d8c463"];
+const axisProps = { stroke: "#93a3c4", fontSize: 12, tickLine: false };
+const tooltipStyle = { contentStyle: { background: "#121b2e", border: "1px solid #24304c", borderRadius: 10, color: "#e8eefc" }, labelStyle: { color: "#93a3c4" } };
+
+function ChartCard({ title, height = 260, children }) {
+  return (
+    <div className="card chart-box">
+      <h3>{title}</h3>
+      <ResponsiveContainer width="100%" height={height}>{children}</ResponsiveContainer>
+    </div>
+  );
+}
+
+/* ------------------------------ voice ------------------------------ */
+const VOICE_COMMANDS = [
+  ["how much cash is due this week", "cash"],
+  ["who owes me money", "loans"],
+  ["show overdue loans", "collections"],
+  ["show profit forecast", "profit"],
+  ["show growth", "growth"],
+  ["show inventory value", "inventory"],
+  ["what is my expected cash next week", "cash"],
+  ["analyze business", "ai"],
+];
+
+function speak(text) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.02;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* speech synthesis unavailable */ }
+}
+
+/* ------------------------------ app ------------------------------ */
+const TABS = ["Growth", "Collections", "Cash", "Profit", "Inventory", "Active Pawns", "Loans", "Live", "AI"];
+
+function App() {
+  const [tab, setTab] = useState("Growth");
+  const [items, setItems] = useState(COMPANY_ITEMS.map((i) => ({ ...i })));
+  const [loans, setLoans] = useState(() => buildLoans(OS_DEBTS, ACTIVE_PAWNS));
+  const [sales, setSales] = useState([]);
+  const [statusLine, setStatusLine] = useState(`Voice waiting · Google Sheets: ${SHEET_NAME}`);
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceLog, setVoiceLog] = useState([]);
+  const [aiStatus, setAiStatus] = useState("Local model ready");
+  const [aiText, setAiText] = useState("Choose an AI action to generate business guidance from the synced NEW ONE sheet data.");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [selectedLoanId, setSelectedLoanId] = useState(null);
+  const [loanPayment, setLoanPayment] = useState("");
+  const [loanNewDue, setLoanNewDue] = useState("");
+  const [sellRow, setSellRow] = useState(null);
+  const [sellPrice, setSellPrice] = useState("");
+  const [sellBasis, setSellBasis] = useState("");
+  const [assistantInput, setAssistantInput] = useState("");
+  const recognitionRef = useRef(null);
+  const voiceOnRef = useRef(false);
+  const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
+
+  /* ---------- derived model ---------- */
+  const model = useMemo(() => {
+    const openLoans = loans.filter((l) => l.remaining > 0);
+    const outstandingPrincipal = loans.reduce((s, l) => s + l.loanAmount, 0);
+    const expectedRepaymentTotal = loans.reduce((s, l) => s + l.payback, 0);
+    const interestIncome = expectedRepaymentTotal - outstandingPrincipal;
+    const unsold = items.filter((i) => i.listed !== "Sold");
+    const inventoryValue = unsold.reduce((s, i) => s + parseAmount(i.listAmount), 0);
+    const losses = DAMAGED_GOODS.reduce((s, d) => s + d.value, 0);
+    const salesEarned = sales.reduce((s, x) => s + x.sellAmount, 0);
+    const salesProfit = sales.reduce((s, x) => s + x.profit, 0);
+    const netProfit = interestIncome + inventoryValue - losses + salesProfit;
+    const totalPaid = loans.reduce((s, l) => s + l.amountPaid, 0);
+
+    const overdue = openLoans.filter((l) => l.dueDate && l.dueDate < today);
+    const dueToday = openLoans.filter((l) => l.dueDate && dayDiff(l.dueDate, today) === 0);
+    const inWindow = (from, to) => openLoans.filter((l) => l.dueDate && dayDiff(l.dueDate, today) >= from && dayDiff(l.dueDate, today) <= to);
+    const dueThisWeek = inWindow(0, 7);
+    const dueNextWeek = inWindow(8, 14);
+    const sum = (list) => list.reduce((s, l) => s + l.remaining, 0);
+    const inflow7 = sum(inWindow(0, 7));
+    const inflow30 = sum(inWindow(0, 30));
+    const inflow90 = sum(inWindow(0, 90));
+    const overdueAmount = sum(overdue);
+    const collectionRate = expectedRepaymentTotal > 0 ? totalPaid / expectedRepaymentTotal : 0;
+    const withDue = loans.filter((l) => l.dueDate && l.dueDate < today);
+    const recoveredOnOverdue = withDue.reduce((s, l) => s + l.amountPaid, 0);
+    const recoveryRate = withDue.length ? recoveredOnOverdue / withDue.reduce((s, l) => s + l.payback, 0) : 1;
+
+    // Growth buckets by Date Given month.
+    const monthKey = (d) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : "Unknown");
+    const monthly = {};
+    loans.forEach((l) => {
+      const k = monthKey(l.dateGiven);
+      monthly[k] = monthly[k] || { month: k, issued: 0, recovered: 0 };
+      monthly[k].issued += l.loanAmount;
+      monthly[k].recovered += l.amountPaid;
+    });
+    const monthlySeries = Object.values(monthly).sort((a, b) => (a.month === "Unknown" ? 1 : b.month === "Unknown" ? -1 : a.month.localeCompare(b.month)));
+    const known = monthlySeries.filter((m) => m.month !== "Unknown");
+    const momGrowth = known.length >= 2 && known[known.length - 2].issued > 0
+      ? (known[known.length - 1].issued - known[known.length - 2].issued) / known[known.length - 2].issued
+      : 0;
+
+    // Weekly buckets.
+    const weekly = {};
+    loans.forEach((l) => {
+      if (!l.dateGiven) return;
+      const d = new Date(l.dateGiven); d.setDate(d.getDate() - d.getDay());
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      weekly[k] = weekly[k] || { week: k, issued: 0 };
+      weekly[k].issued += l.loanAmount;
+    });
+    const weeklySeries = Object.values(weekly).sort((a, b) => a.week.localeCompare(b.week));
+
+    // Collections calendar (next 45 days).
+    const calendar = {};
+    openLoans.forEach((l) => {
+      if (!l.dueDate) return;
+      const diff = dayDiff(l.dueDate, today);
+      if (diff < 0 || diff > 45) return;
+      const k = fmtDate(l.dueDate);
+      calendar[k] = calendar[k] || { date: k, sort: l.dueDate.getTime(), amount: 0 };
+      calendar[k].amount += l.remaining;
+    });
+    const calendarSeries = Object.values(calendar).sort((a, b) => a.sort - b.sort);
+
+    // Cash scenarios.
+    const scenarios = [
+      { name: "7 days",  best: inflow7 + overdueAmount * 0.5,  likely: inflow7 * 0.85,  worst: inflow7 * 0.5 },
+      { name: "30 days", best: inflow30 + overdueAmount * 0.7, likely: inflow30 * 0.85, worst: inflow30 * 0.5 },
+      { name: "90 days", best: inflow90 + overdueAmount,       likely: inflow90 * 0.85, worst: inflow90 * 0.5 },
+    ].map((s) => ({ ...s, best: Math.round(s.best), likely: Math.round(s.likely), worst: Math.round(s.worst) }));
+
+    // Cumulative cashflow projection.
+    const cashflow = [];
+    let running = 0;
+    calendarSeries.forEach((c) => { running += c.amount; cashflow.push({ date: c.date, expected: running }); });
+
+    // Profit forecast area (interest realized as loans fall due).
+    let profitRun = 0;
+    const profitSeries = calendarSeries.map((c) => {
+      profitRun += c.amount;
+      const share = expectedRepaymentTotal > 0 ? interestIncome * (profitRun / expectedRepaymentTotal) : 0;
+      return { date: c.date, interest: Math.round(share) };
+    });
+
+    // Inventory intelligence.
+    const byCategory = {};
+    unsold.forEach((i) => {
+      const c = normCategory(i.category);
+      byCategory[c] = byCategory[c] || { name: c, value: 0, count: 0 };
+      byCategory[c].value += parseAmount(i.listAmount);
+      byCategory[c].count += 1;
+    });
+    const categorySeries = Object.values(byCategory).filter((c) => c.value > 0).sort((a, b) => b.value - a.value);
+    const aged = unsold.map((i) => {
+      const d = parseSheetDate(i.listDate);
+      return { ...i, ageDays: d ? Math.max(0, dayDiff(today, d)) : null };
+    });
+    const slowMoving = aged.filter((i) => i.ageDays == null || i.ageDays > 21);
+    const highest = [...unsold].sort((a, b) => parseAmount(b.listAmount) - parseAmount(a.listAmount)).slice(0, 8);
+    const toDiscount = aged.filter((i) => i.ageDays != null && i.ageDays > 30 && parseAmount(i.listAmount) > 0);
+    const soldCount = items.length - unsold.length;
+    const turnover = items.length ? soldCount / items.length : 0;
+
+    // Risk table.
+    const risk = openLoans.map((l) => ({ ...l, ...riskScore(l, today) })).sort((a, b) => b.score - a.score);
+    const overdueChart = overdue.map((l) => ({ name: l.label.length > 18 ? l.label.slice(0, 18) + "…" : l.label, amount: l.remaining })).sort((a, b) => b.amount - a.amount);
+
+    return {
+      openLoans, outstandingPrincipal, expectedRepaymentTotal, interestIncome, inventoryValue,
+      losses, salesEarned, salesProfit, netProfit, totalPaid, overdue, dueToday, dueThisWeek, dueNextWeek,
+      inflow7, inflow30, inflow90, overdueAmount, collectionRate, recoveryRate,
+      monthlySeries, weeklySeries, momGrowth, calendarSeries, scenarios, cashflow, profitSeries,
+      categorySeries, aged, slowMoving, highest, toDiscount, turnover, risk, overdueChart,
+    };
+  }, [loans, items, sales, today]);
+
+  /* ---------- live backend ---------- */
+  const refreshLive = useCallback(async (manual) => {
+    try {
+      const res = await fetch(`${BACKEND}/api/sheet-data`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`backend ${res.status}`);
+      const data = await res.json();
+      if (data.osDebts && data.activePawns) setLoans(buildLoans(data.osDebts, data.activePawns));
+      if (data.companyItems) setItems(data.companyItems);
+      setLiveConnected(true);
+      setStatusLine(`${voiceOnRef.current ? "Voice active" : "Voice waiting"} · Live sync with ${SHEET_NAME}`);
+    } catch (e) {
+      setLiveConnected(false);
+      setStatusLine(`${voiceOnRef.current ? "Voice active" : "Voice waiting"} · Using local snapshot until Google Sheets credentials are connected`);
+      if (manual) setNotice("Live refresh failed: Google Sheets backend is not connected. Showing the synced NEW ONE snapshot.");
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshLive(false);
+    const id = setInterval(() => refreshLive(false), 30000);
+    return () => clearInterval(id);
+  }, [refreshLive]);
+
+  async function batchUpdate(updates) {
+    try {
+      const res = await fetch(`${BACKEND}/api/sheet-batch-update`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sheet: SHEET_NAME, updates }),
+      });
+      if (!res.ok) throw new Error(`backend ${res.status}`);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------- loan actions ---------- */
+  const selectedLoan = loans.find((l) => l.id === selectedLoanId) || null;
+
+  async function saveLoanUpdate() {
+    if (!selectedLoan) return;
+    const payment = parseAmount(loanPayment);
+    const newDue = loanNewDue ? parseSheetDate(loanNewDue.split("-").reverse().join("/")) || new Date(loanNewDue) : null;
+    const nextLoans = loans.map((l) => {
+      if (l.id !== selectedLoan.id) return l;
+      const amountPaid = l.amountPaid + payment;
+      return { ...l, amountPaid, remaining: Math.max(0, l.payback - amountPaid), dueDate: newDue || l.dueDate };
+    });
+    setLoans(nextLoans);
+    const tabName = selectedLoan.source;
+    const paidCol = tabName === "OS Debts" ? "I" : "J";
+    const dueCol = tabName === "OS Debts" ? "G" : "H";
+    const updates = [];
+    const updated = nextLoans.find((l) => l.id === selectedLoan.id);
+    updates.push({ range: `'${tabName}'!${paidCol}${selectedLoan.sheetRow}`, value: updated.amountPaid });
+    if (newDue) updates.push({ range: `'${tabName}'!${dueCol}${selectedLoan.sheetRow}`, value: fmtDate(newDue) });
+    const wrote = await batchUpdate(updates);
+    setNotice(wrote
+      ? `Loan update written to ${SHEET_NAME} (${tabName} row ${selectedLoan.sheetRow}).`
+      : `Preview loan update recorded locally for ${selectedLoan.label}. Connect Google Sheets credentials to write this to ${SHEET_NAME}.`);
+    setLoanPayment(""); setLoanNewDue(""); setSelectedLoanId(null);
+  }
+
+  /* ---------- inventory sale ---------- */
+  function costBasisFor(item) {
+    if (item.amountPaid != null && parseAmount(item.amountPaid) > 0) return parseAmount(item.amountPaid);
+    const name = String(item.product || "").trim().toLowerCase();
+    for (const p of ACTIVE_PAWNS) {
+      const parts = String(p.item || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+      const hit = parts.findIndex((part) => part && (name.includes(part) || part.includes(name)));
+      if (hit >= 0 && parts.length > 0) return Math.round(parseAmount(p.loanAmount) / parts.length);
+    }
+    return null;
+  }
+
+  function openSell(item) {
+    setSellRow(item.row);
+    setSellPrice(item.listAmount ? String(item.listAmount) : "");
+    const basis = costBasisFor(item);
+    setSellBasis(basis != null ? String(basis) : "");
+  }
+
+  async function confirmSell() {
+    const item = items.find((i) => i.row === sellRow);
+    if (!item) return;
+    const price = parseAmount(sellPrice);
+    const basis = parseAmount(sellBasis);
+    const listDate = parseSheetDate(item.listDate);
+    const daysHeld = listDate ? Math.max(0, dayDiff(today, listDate)) : null;
+    const sale = {
+      product: item.product, category: item.category, sellAmount: price, costBasis: basis,
+      profit: price - basis, saleDate: new Date(today), dateGiven: listDate,
+      expectedRepayment: parseAmount(item.listAmount), daysHeld,
+    };
+    setSales((s) => [...s, sale]);
+    setItems((list) => list.map((i) => (i.row === item.row ? { ...i, listed: "Sold", sellAmount: price } : i)));
+    const wrote = await batchUpdate([
+      { range: `'Company Owned Items'!D${item.row}`, value: "Sold" },
+      { range: `'Company Owned Items'!H${item.row}`, value: price },
+      { range: `'Company Owned Items'!I${item.row}`, value: price - basis },
+      { range: `'Company Owned Items'!K${item.row}`, value: fmtDate(sale.saleDate) },
+      { range: `'Company Owned Items'!L${item.row}`, value: daysHeld == null ? "" : daysHeld },
+    ]);
+    setNotice(wrote
+      ? `Sale for ${item.product} written to ${SHEET_NAME}.`
+      : `Preview sale recorded locally for ${item.product}. Connect Google Sheets credentials to write this to ${SHEET_NAME}.`);
+    setSellRow(null); setSellPrice(""); setSellBasis("");
+  }
+
+  /* ---------- AI actions ---------- */
+  function localAnalysis(action) {
+    const m = model;
+    const topRisk = m.risk.slice(0, 4).map((r) => `${r.label} (${fmtP(r.remaining)} remaining, ${r.overdueDays} days overdue, ${r.level} risk)`).join("; ") || "none";
+    const discounts = m.toDiscount.slice(0, 5).map((i) => `${i.product} (${fmtP(i.listAmount)}, ${i.ageDays} days listed)`).join("; ") || "none";
+    switch (action) {
+      case "Analyze Business":
+        return `Business snapshot from ${SHEET_NAME}:\n` +
+          `• Outstanding principal ${fmtP(m.outstandingPrincipal)} across ${m.openLoans.length} open loans, expected repayment ${fmtP(m.expectedRepaymentTotal)} (interest income ${fmtP(m.interestIncome)}).\n` +
+          `• Inventory holds ${fmtP(m.inventoryValue)}; damaged/stolen losses total ${fmtP(m.losses)}.\n` +
+          `• Overdue book is ${fmtP(m.overdueAmount)}. Collection rate so far ${fmtPct(m.collectionRate)}.\n` +
+          `• Expected net profit if the book collects: ${fmtP(m.netProfit)}.\n` +
+          `Priority: chase the overdue balance and convert slow inventory to cash.`;
+      case "Forecast Next Month":
+        return `Next 30 days: expected inflow ${fmtP(m.inflow30)} plus recoverable overdue ${fmtP(m.overdueAmount)}.\n` +
+          `Likely-case collections (85%): ${fmtP(m.inflow30 * 0.85)}. Interest share realized: ~${fmtP(m.interestIncome * (m.expectedRepaymentTotal ? m.inflow30 / m.expectedRepaymentTotal : 0))}.\n` +
+          `Re-lend recovered cash within the month to keep the book compounding.`;
+      case "Predict Cash Position":
+        return `Cash inflow forecast — 7 days: ${fmtP(m.inflow7)}, 30 days: ${fmtP(m.inflow30)}, 90 days: ${fmtP(m.inflow90)}.\n` +
+          `Best case (overdue recovered): ${fmtP(m.inflow90 + m.overdueAmount)}. Worst case (50% slippage): ${fmtP(m.inflow90 * 0.5)}.\n` +
+          `Largest single expected payment: ${m.calendarSeries.length ? `${m.calendarSeries.reduce((a, b) => (b.amount > a.amount ? b : a)).date} (${fmtP(m.calendarSeries.reduce((a, b) => (b.amount > a.amount ? b : a)).amount)})` : "none scheduled"}.`;
+      case "Identify Risky Clients":
+        return `Highest-risk borrowers right now: ${topRisk}.\n` +
+          `Rule applied: overdue days + missed/partial payment history + loan size. Call red-flag clients first and secure new due dates in writing.`;
+      case "Recommend Collection Priorities":
+        return `Collect in this order:\n` +
+          m.risk.slice(0, 6).map((r, i) => `${i + 1}. ${r.label} — ${fmtP(r.remaining)} remaining${r.overdueDays ? `, ${r.overdueDays} days overdue` : ""} (${r.level} risk)`).join("\n") +
+          `\nOverdue total ${fmtP(m.overdueAmount)}; due this week ${fmtP(m.inflow7)}.`;
+      case "Recommend Inventory Discounts":
+        return `Discount candidates (30+ days listed): ${discounts}.\n` +
+          `Slow-moving inventory: ${m.slowMoving.length} items worth ${fmtP(m.slowMoving.reduce((s, i) => s + parseAmount(i.listAmount), 0))}. ` +
+          `A 10–15% cut on aged stock converts it to lendable cash without touching top movers.`;
+      default:
+        return "Choose an AI action to generate business guidance from the synced NEW ONE sheet data.";
+    }
+  }
+
+  async function runAi(action) {
+    setAiBusy(true);
+    setAiStatus(`Running: ${action}…`);
+    const fallback = localAnalysis(action);
+    try {
+      const res = await fetch(`${BACKEND}/api/analyze`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action, localAnalysis: fallback,
+          data: {
+            outstandingPrincipal: model.outstandingPrincipal, expectedRepayment: model.expectedRepaymentTotal,
+            inventoryValue: model.inventoryValue, overdue: model.overdueAmount,
+            inflow7: model.inflow7, inflow30: model.inflow30, inflow90: model.inflow90,
+            netProfit: model.netProfit, losses: model.losses,
+          },
+        }),
+      });
+      if (!res.ok) throw new Error(`backend ${res.status}`);
+      const data = await res.json();
+      setAiText(data.analysis || fallback);
+      setAiStatus(data.provider ? `Answered by ${data.provider}` : "Local model ready");
+    } catch (e) {
+      setAiText(fallback);
+      setAiStatus("Local model ready");
+    }
+    setAiBusy(false);
+  }
+
+  /* ---------- assistant / voice ---------- */
+  function answerCommand(raw) {
+    const cmd = raw.toLowerCase();
+    const m = model;
+    let reply = null, goTab = null;
+    if (cmd.includes("due this week") || cmd.includes("cash is due")) { reply = `Cash due this week is ${fmtP(m.inflow7)}.`; goTab = "Cash"; }
+    else if (cmd.includes("who owes")) {
+      const names = [...new Set(m.openLoans.filter((l) => l.client).map((l) => l.client))].join(", ");
+      reply = `Open balances: ${names || "no named clients"}. Total outstanding ${fmtP(m.openLoans.reduce((s, l) => s + l.remaining, 0))}.`;
+      goTab = "Loans";
+    }
+    else if (cmd.includes("overdue")) { reply = `Overdue loans total ${fmtP(m.overdueAmount)} across ${m.overdue.length} loans.`; goTab = "Collections"; }
+    else if (cmd.includes("profit")) { reply = `Expected net profit is ${fmtP(m.netProfit)}.`; goTab = "Profit"; }
+    else if (cmd.includes("growth")) { reply = `Total issued ${fmtP(m.outstandingPrincipal)}. Month-over-month growth ${fmtPct(m.momGrowth)}.`; goTab = "Growth"; }
+    else if (cmd.includes("inventory")) { reply = `Inventory value is ${fmtP(m.inventoryValue)}.`; goTab = "Inventory"; }
+    else if (cmd.includes("next week")) { reply = `Expected cash next week is ${fmtP(m.dueNextWeek.reduce((s, l) => s + l.remaining, 0))}.`; goTab = "Cash"; }
+    else if (cmd.includes("analyze") || cmd.includes("analyse")) { goTab = "AI"; runAi("Analyze Business"); reply = "Running the business analysis now."; }
+    if (goTab) setTab(goTab);
+    return reply;
+  }
+
+  async function handleAssistant(text) {
+    if (!text.trim()) return;
+    const local = answerCommand(text);
+    setVoiceLog((log) => [{ at: new Date().toLocaleTimeString(), heard: text, reply: local || "…" }, ...log].slice(0, 30));
+    if (local) { speak(local); return; }
+    try {
+      const res = await fetch(`${BACKEND}/api/assistant-action`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ command: text }),
+      });
+      if (!res.ok) throw new Error(`backend ${res.status}`);
+      const data = await res.json();
+      const msg = data.action && data.action.message ? data.action.message : "Assistant action completed.";
+      setVoiceLog((log) => [{ at: new Date().toLocaleTimeString(), heard: text, reply: msg }, ...log].slice(0, 30));
+      speak(msg);
+    } catch (e) {
+      const msg = "I did not recognise that command, and the assistant backend is not connected.";
+      setVoiceLog((log) => [{ at: new Date().toLocaleTimeString(), heard: text, reply: msg }, ...log].slice(0, 30));
+      speak(msg);
+    }
+  }
+
+  function toggleVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setNotice("Voice mode needs Chrome/Edge speech recognition (webkitSpeechRecognition)."); return; }
+    if (voiceOnRef.current) {
+      voiceOnRef.current = false;
+      setVoiceOn(false);
+      if (recognitionRef.current) recognitionRef.current.stop();
+      setStatusLine(`Voice waiting · ${liveConnected ? `Live sync with ${SHEET_NAME}` : `Google Sheets: ${SHEET_NAME}`}`);
+      return;
+    }
+    const rec = new SR();
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.lang = "en-GB";
+    rec.onresult = (event) => {
+      const text = event.results[event.results.length - 1][0].transcript.trim();
+      handleAssistant(text);
+    };
+    rec.onend = () => { if (voiceOnRef.current) { try { rec.start(); } catch (e) { /* restart on next tick */ } } };
+    rec.onerror = () => { /* onend restarts */ };
+    recognitionRef.current = rec;
+    voiceOnRef.current = true;
+    setVoiceOn(true);
+    setStatusLine(`Voice active · ${liveConnected ? `Live sync with ${SHEET_NAME}` : `Snapshot loaded from ${SHEET_NAME}`}`);
+    try { rec.start(); } catch (e) { /* already started */ }
+  }
+
+  /* ---------- render helpers ---------- */
+  const stats = [
+    { label: "Outstanding principal", value: fmtP(model.outstandingPrincipal), cls: "" },
+    { label: "Expected repayment", value: fmtP(model.expectedRepaymentTotal), cls: "good" },
+    { label: "Inventory value", value: fmtP(model.inventoryValue), cls: "" },
+    { label: "Sales earned", value: fmtP(model.salesEarned), cls: "good" },
+    { label: "Expected net profit", value: fmtP(model.netProfit), cls: "good" },
+    { label: "Loss exposure", value: fmtP(model.losses), cls: "bad" },
+  ];
+
+  function LoanTable({ list, actionable }) {
+    return (
+      <table>
+        <thead>
+          <tr>
+            <th>Client / Item</th><th>Source</th><th className="num">Loan</th><th className="num">Payback</th>
+            <th className="num">Paid</th><th className="num">Remaining</th><th>Due date</th><th>Status</th>
+            {actionable && <th></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((l) => {
+            const overdueDays = l.dueDate ? dayDiff(today, l.dueDate) : null;
+            const status = l.remaining <= 0 ? "settled" : overdueDays != null && overdueDays > 0 ? "overdue" : l.dueDate ? "due" : "open";
+            return (
+              <tr key={l.id} className={(actionable ? "row-click " : "") + (selectedLoanId === l.id ? "selected" : "")}
+                  onClick={actionable ? () => { setSelectedLoanId(l.id); setLoanPayment(""); setLoanNewDue(""); } : undefined}>
+                <td>{l.label}{l.item && l.client ? ` — ${l.item}` : ""}</td>
+                <td className="muted">{l.source}</td>
+                <td className="num">{fmtP(l.loanAmount)}</td>
+                <td className="num">{fmtP(l.payback)}</td>
+                <td className="num">{fmtP(l.amountPaid)}</td>
+                <td className="num"><strong>{fmtP(l.remaining)}</strong></td>
+                <td>{fmtDate(l.dueDate)}{overdueDays > 0 ? <span className="muted"> ({overdueDays}d late)</span> : null}</td>
+                <td><span className={`pill ${status === "overdue" ? "overdue" : status === "due" ? "due" : "open"}`}>{status}</span></td>
+                {actionable && <td><button className="action secondary" onClick={(e) => { e.stopPropagation(); setSelectedLoanId(l.id); }}>Manage</button></td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  }
+
+  function LoanEditor() {
+    if (!selectedLoan) return <p className="muted">Click a loan to record a repayment or extend its due date. Saves write straight to {SHEET_NAME}.</p>;
+    return (
+      <div>
+        <h3>Manage: {selectedLoan.label}</h3>
+        <p className="muted">
+          {selectedLoan.source} row {selectedLoan.sheetRow} · Payback {fmtP(selectedLoan.payback)} · Paid {fmtP(selectedLoan.amountPaid)} · Remaining {fmtP(selectedLoan.remaining)} · Due {fmtDate(selectedLoan.dueDate)}
+        </p>
+        <div className="form-row">
+          <label className="field">Repayment amount (P)
+            <input type="number" min="0" value={loanPayment} onChange={(e) => setLoanPayment(e.target.value)} placeholder="e.g. 500" />
+          </label>
+          <label className="field">Extend due date
+            <input type="date" value={loanNewDue} onChange={(e) => setLoanNewDue(e.target.value)} />
+          </label>
+          <button className="action" onClick={saveLoanUpdate}>Save Loan Update</button>
+          <button className="action secondary" onClick={() => setSelectedLoanId(null)}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------- tab bodies ---------- */
+  function GrowthTab() {
+    return (
+      <div>
+        <h2>Growth Dashboard</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Loans by week</span><strong>{fmtP(model.outstandingPrincipal)}</strong></div>
+          <div className="stat"><span>Loans by month</span><strong>{fmtP(model.outstandingPrincipal)}</strong></div>
+          <div className="stat"><span>Month-over-month growth</span><strong>{fmtPct(model.momGrowth)}</strong></div>
+          <div className="stat"><span>Inventory growth</span><strong>{fmtP(model.inventoryValue)}</strong></div>
+          <div className="stat good"><span>Profit growth</span><strong>{fmtP(model.interestIncome)}</strong></div>
+        </div>
+        <div className="grid-2">
+          <ChartCard title="Monthly growth chart">
+            <BarChart data={model.monthlySeries}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="month" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} /><Legend />
+              <Bar dataKey="issued" name="Cash deployed" fill="#5aa2f7" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="recovered" name="Cash recovered" fill="#2dd4a7" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartCard>
+          <ChartCard title="Loans issued by week">
+            <LineChart data={model.weeklySeries}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="week" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+              <Line type="monotone" dataKey="issued" name="Issued" stroke="#2dd4a7" strokeWidth={2.5} dot={{ r: 3 }} />
+            </LineChart>
+          </ChartCard>
+        </div>
+      </div>
+    );
+  }
+
+  function CollectionsTab() {
+    return (
+      <div>
+        <h2>Collections Dashboard</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Due today</span><strong>{fmtP(model.dueToday.reduce((s, l) => s + l.remaining, 0))}</strong></div>
+          <div className="stat"><span>Due this week</span><strong>{fmtP(model.inflow7)}</strong></div>
+          <div className="stat"><span>Due next week</span><strong>{fmtP(model.dueNextWeek.reduce((s, l) => s + l.remaining, 0))}</strong></div>
+          <div className="stat bad"><span>Amount overdue</span><strong>{fmtP(model.overdueAmount)}</strong></div>
+          <div className="stat"><span>Collection rate</span><strong>{fmtPct(model.collectionRate)}</strong></div>
+          <div className="stat"><span>Recovery rate</span><strong>{fmtPct(model.recoveryRate)}</strong></div>
+        </div>
+        <div className="grid-2">
+          <ChartCard title="Expected collections calendar">
+            <BarChart data={model.calendarSeries}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="date" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+              <Bar dataKey="amount" name="Expected" fill="#5aa2f7" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartCard>
+          <ChartCard title="Overdue borrowers">
+            <BarChart data={model.overdueChart} layout="vertical">
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis type="number" {...axisProps} /><YAxis type="category" dataKey="name" width={140} {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+              <Bar dataKey="amount" name="Overdue" fill="#f2647c" radius={[0, 4, 4, 0]} />
+            </BarChart>
+          </ChartCard>
+        </div>
+        <div className="card">
+          <h3>Actionable Loans</h3>
+          <LoanEditor />
+        </div>
+        <div className="card">
+          <h3>All Open Loans</h3>
+          <LoanTable list={model.openLoans} actionable={true} />
+        </div>
+      </div>
+    );
+  }
+
+  function CashTab() {
+    return (
+      <div>
+        <h2>Cash Forecast Dashboard</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Inflow next 7 days</span><strong>{fmtP(model.inflow7)}</strong></div>
+          <div className="stat"><span>Inflow next 30 days</span><strong>{fmtP(model.inflow30)}</strong></div>
+          <div className="stat"><span>Inflow next 90 days</span><strong>{fmtP(model.inflow90)}</strong></div>
+          <div className="stat bad"><span>Overdue (recoverable)</span><strong>{fmtP(model.overdueAmount)}</strong></div>
+        </div>
+        <div className="grid-2">
+          <ChartCard title="Cashflow projection (cumulative)">
+            <LineChart data={model.cashflow}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="date" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+              <Line type="monotone" dataKey="expected" name="Cumulative inflow" stroke="#2dd4a7" strokeWidth={2.5} dot={{ r: 3 }} />
+            </LineChart>
+          </ChartCard>
+          <ChartCard title="Scenario totals">
+            <BarChart data={model.scenarios}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="name" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} /><Legend />
+              <Bar dataKey="best" name="Best case" fill="#2dd4a7" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="likely" name="Likely case" fill="#5aa2f7" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="worst" name="Worst case" fill="#f5b653" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartCard>
+        </div>
+        <div className="grid-2">
+          <ChartCard title="Repayment forecast">
+            <BarChart data={model.calendarSeries}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="date" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+              <Bar dataKey="amount" name="Due" fill="#a78bfa" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ChartCard>
+          <ChartCard title="Collections trend">
+            <AreaChart data={model.cashflow}>
+              <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+              <XAxis dataKey="date" {...axisProps} /><YAxis {...axisProps} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+              <Area type="monotone" dataKey="expected" name="Expected" stroke="#5aa2f7" fill="rgba(90,162,247,.25)" strokeWidth={2} />
+            </AreaChart>
+          </ChartCard>
+        </div>
+      </div>
+    );
+  }
+
+  function ProfitTab() {
+    return (
+      <div>
+        <h2>Profit Forecast Dashboard</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Principal outstanding</span><strong>{fmtP(model.outstandingPrincipal)}</strong></div>
+          <div className="stat"><span>Expected repayment</span><strong>{fmtP(model.expectedRepaymentTotal)}</strong></div>
+          <div className="stat good"><span>Expected interest income</span><strong>{fmtP(model.interestIncome)}</strong></div>
+          <div className="stat"><span>Inventory value</span><strong>{fmtP(model.inventoryValue)}</strong></div>
+          <div className="stat bad"><span>Damaged / stolen losses</span><strong>{fmtP(model.losses)}</strong></div>
+          <div className="stat good"><span>Expected net profit</span><strong>{fmtP(model.netProfit)}</strong></div>
+        </div>
+        <ChartCard title="Profit forecast (interest realized as loans fall due)" height={300}>
+          <AreaChart data={model.profitSeries}>
+            <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+            <XAxis dataKey="date" {...axisProps} /><YAxis {...axisProps} />
+            <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+            <Area type="monotone" dataKey="interest" name="Interest realized" stroke="#2dd4a7" fill="rgba(45,212,167,.25)" strokeWidth={2.5} />
+          </AreaChart>
+        </ChartCard>
+        <div className="card">
+          <h3>Damaged / stolen register</h3>
+          <table>
+            <thead><tr><th>Item</th><th>Description</th><th className="num">Value</th><th>Status</th></tr></thead>
+            <tbody>
+              {DAMAGED_GOODS.map((d) => (
+                <tr key={d.row}><td>{d.item}</td><td>{d.description}</td><td className="num">{fmtP(d.value)}</td>
+                  <td><span className="pill high">{d.status}</span></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  function InventoryTab() {
+    const sellItem = items.find((i) => i.row === sellRow) || null;
+    return (
+      <div>
+        <h2>Inventory Intelligence</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Inventory value</span><strong>{fmtP(model.inventoryValue)}</strong></div>
+          <div className="stat"><span>Inventory turnover</span><strong>{fmtPct(model.turnover)}</strong></div>
+          <div className="stat warn"><span>Slow moving</span><strong>{model.slowMoving.length} items</strong></div>
+          <div className="stat warn"><span>Items to discount</span><strong>{model.toDiscount.length} items</strong></div>
+          <div className="stat good"><span>Sales earned</span><strong>{fmtP(model.salesEarned)}</strong></div>
+        </div>
+        <div className="grid-2">
+          <ChartCard title="Inventory value by category" height={300}>
+            <PieChart>
+              <Pie data={model.categorySeries} dataKey="value" nameKey="name" innerRadius={55} outerRadius={100} paddingAngle={2}>
+                {model.categorySeries.map((entry, i) => <Cell key={entry.name} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
+              </Pie>
+              <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} /><Legend />
+            </PieChart>
+          </ChartCard>
+          <div className="card">
+            <h3>Highest value items</h3>
+            <table>
+              <thead><tr><th>Product</th><th>Category</th><th className="num">Value</th><th>Location</th></tr></thead>
+              <tbody>
+                {model.highest.map((i) => (
+                  <tr key={i.row}><td>{i.product}</td><td className="muted">{normCategory(i.category)}</td>
+                    <td className="num">{fmtP(i.listAmount)}</td><td className="muted">{i.location || "—"}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {sellItem && (
+          <div className="card">
+            <h3>Mark Inventory Sold — {sellItem.product}</h3>
+            <p className="muted">
+              Pawned for / cost basis pulls from `Amount paid`, then a matching Active Pawns record (bundle loans split across items), then manual entry.
+              Days held: {parseSheetDate(sellItem.listDate) ? `${Math.max(0, dayDiff(today, parseSheetDate(sellItem.listDate)))} days since ${sellItem.listDate}` : "unknown list date"}.
+            </p>
+            <div className="form-row">
+              <label className="field">Sell amount (P)
+                <input type="number" min="0" value={sellPrice} onChange={(e) => setSellPrice(e.target.value)} />
+              </label>
+              <label className="field">Pawned for / cost basis (P)
+                <input type="number" min="0" value={sellBasis} onChange={(e) => setSellBasis(e.target.value)} placeholder="not found in NEW ONE" />
+              </label>
+              <button className="action" onClick={confirmSell}>Mark Inventory Sold</button>
+              <button className="action secondary" onClick={() => setSellRow(null)}>Cancel</button>
+            </div>
+            <p className="muted">Profit/loss recorded: {fmtP(parseAmount(sellPrice) - parseAmount(sellBasis))}</p>
+          </div>
+        )}
+        <div className="card">
+          <h3>All inventory ({items.filter((i) => i.listed !== "Sold").length} live items)</h3>
+          <table>
+            <thead>
+              <tr><th>Product</th><th>Category</th><th className="num">List amount</th><th>Listed</th><th>Age</th><th>Damages</th><th>Location</th><th></th></tr>
+            </thead>
+            <tbody>
+              {model.aged.concat(items.filter((i) => i.listed === "Sold").map((i) => ({ ...i, ageDays: null }))).map((i) => (
+                <tr key={i.row}>
+                  <td>{i.product}</td>
+                  <td className="muted">{normCategory(i.category)}</td>
+                  <td className="num">{i.listAmount ? fmtP(i.listAmount) : "—"}</td>
+                  <td><span className={`pill ${i.listed === "Sold" ? "sold" : "open"}`}>{i.listed || "Unlisted"}</span></td>
+                  <td className="muted">{i.ageDays != null ? `${i.ageDays}d` : "—"}</td>
+                  <td className="muted">{i.damages && !/^non/i.test(i.damages) ? i.damages : "—"}</td>
+                  <td className="muted">{i.location || "—"}</td>
+                  <td>{i.listed !== "Sold" && <button className="action secondary" onClick={() => openSell(i)}>Sell</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {sales.length > 0 && (
+          <div className="card">
+            <h3>Sales recorded</h3>
+            <table>
+              <thead><tr><th>Product</th><th className="num">Sold for</th><th className="num">Pawned for</th><th className="num">Profit</th><th>Sale date</th><th>Days held</th></tr></thead>
+              <tbody>
+                {sales.map((s, i) => (
+                  <tr key={i}><td>{s.product}</td><td className="num">{fmtP(s.sellAmount)}</td><td className="num">{fmtP(s.costBasis)}</td>
+                    <td className="num"><strong>{fmtP(s.profit)}</strong></td><td>{fmtDate(s.saleDate)}</td><td className="muted">{s.daysHeld != null ? `${s.daysHeld}d` : "—"}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function ActivePawnsTab() {
+    const pawnLoans = model.openLoans.filter((l) => l.source === "Active Pawns");
+    return (
+      <div>
+        <h2>Active Pawns</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Active pawn loans</span><strong>{pawnLoans.length}</strong></div>
+          <div className="stat"><span>Principal out</span><strong>{fmtP(pawnLoans.reduce((s, l) => s + l.loanAmount, 0))}</strong></div>
+          <div className="stat good"><span>Expected payback</span><strong>{fmtP(pawnLoans.reduce((s, l) => s + l.payback, 0))}</strong></div>
+        </div>
+        <div className="card">
+          <h3>Actionable Loans</h3>
+          <LoanEditor />
+        </div>
+        <div className="card">
+          <LoanTable list={pawnLoans} actionable={true} />
+        </div>
+      </div>
+    );
+  }
+
+  function LoansTab() {
+    return (
+      <div>
+        <h2>Loans</h2>
+        <div className="stat-grid">
+          <div className="stat"><span>Open loans</span><strong>{model.openLoans.length}</strong></div>
+          <div className="stat"><span>Outstanding balance</span><strong>{fmtP(model.openLoans.reduce((s, l) => s + l.remaining, 0))}</strong></div>
+          <div className="stat bad"><span>High risk</span><strong>{model.risk.filter((r) => r.level === "high").length} borrowers</strong></div>
+          <div className="stat warn"><span>Medium risk</span><strong>{model.risk.filter((r) => r.level === "medium").length} borrowers</strong></div>
+        </div>
+        <div className="card">
+          <h3>Actionable Loans</h3>
+          <LoanEditor />
+        </div>
+        <div className="card">
+          <h3>Borrower Risk Scoring</h3>
+          <table>
+            <thead>
+              <tr><th>Client / Item</th><th className="num">Remaining</th><th>Due date</th><th className="num">Days overdue</th><th className="num">Score</th><th>Risk</th><th></th></tr>
+            </thead>
+            <tbody>
+              {model.risk.map((r) => (
+                <tr key={r.id} className={"row-click " + (selectedLoanId === r.id ? "selected" : "")}
+                    onClick={() => { setSelectedLoanId(r.id); setLoanPayment(""); setLoanNewDue(""); }}>
+                  <td>{r.label}{r.item && r.client ? ` — ${r.item}` : ""}</td>
+                  <td className="num">{fmtP(r.remaining)}</td>
+                  <td>{fmtDate(r.dueDate)}</td>
+                  <td className="num">{r.overdueDays || 0}</td>
+                  <td className="num">{r.score}</td>
+                  <td><span className={`pill ${r.level}`}>{r.level}</span></td>
+                  <td><button className="action secondary" onClick={(e) => { e.stopPropagation(); setSelectedLoanId(r.id); }}>Manage</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ChartCard title="Overdue borrower amounts" height={260}>
+          <BarChart data={model.overdueChart}>
+            <CartesianGrid stroke="#24304c" strokeDasharray="3 3" />
+            <XAxis dataKey="name" {...axisProps} /><YAxis {...axisProps} />
+            <Tooltip {...tooltipStyle} formatter={(v) => fmtP(v)} />
+            <Bar dataKey="amount" name="Overdue" fill="#f2647c" radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ChartCard>
+      </div>
+    );
+  }
+
+  function LiveTab() {
+    return (
+      <div>
+        <h2>Live Google Sheets Control</h2>
+        <div className="card">
+          <p className={liveConnected ? "notice ok" : "notice"}>
+            {liveConnected
+              ? `Connected — reading and writing ${SHEET_NAME} through the PawnTrack backend. Data refreshes every 30 seconds.`
+              : `Backend not connected — showing the synced ${SHEET_NAME} snapshot. Start the pawntrack-ai-bridge backend with Google Sheets credentials to go live.`}
+          </p>
+          <div className="btn-row">
+            <button className="action" onClick={() => refreshLive(true)}>Refresh from sheet now</button>
+            <button className={"action " + (voiceOn ? "danger" : "secondary")} onClick={toggleVoice}>
+              {voiceOn ? "Stop voice mode" : "Start voice mode"}
+            </button>
+          </div>
+        </div>
+        <div className="card">
+          <h3>Assistant</h3>
+          <p className="muted">Type a command, or use voice mode. Examples: “how much cash is due this week”, “who owes me money”, “show overdue loans”, “analyze business”.</p>
+          <div className="form-row">
+            <input style={{ flex: 1, minWidth: 260 }} value={assistantInput}
+                   onChange={(e) => setAssistantInput(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === "Enter") { handleAssistant(assistantInput); setAssistantInput(""); } }}
+                   placeholder="Tell PawnTrack what to do…" />
+            <button className="action" onClick={() => { handleAssistant(assistantInput); setAssistantInput(""); }}>Run</button>
+          </div>
+          <div className="voice-log">
+            {voiceLog.length === 0 ? <div>No assistant activity yet.</div> :
+              voiceLog.map((v, i) => <div key={i}><strong>{v.at}</strong> — heard “{v.heard}” → {v.reply}</div>)}
+          </div>
+        </div>
+        <div className="card">
+          <h3>Actionable Loans</h3>
+          <LoanEditor />
+          <LoanTable list={model.openLoans} actionable={true} />
+        </div>
+      </div>
+    );
+  }
+
+  function AiTab() {
+    const actions = ["Analyze Business", "Forecast Next Month", "Predict Cash Position", "Identify Risky Clients", "Recommend Collection Priorities", "Recommend Inventory Discounts"];
+    return (
+      <div>
+        <h2>AI Analysis</h2>
+        <div className="card">
+          <div className="btn-row">
+            {actions.map((a) => <button key={a} className="action secondary" disabled={aiBusy} onClick={() => runAi(a)}>{a}</button>)}
+          </div>
+          <div className="ai-status">{aiStatus}</div>
+          <div className="analysis">{aiText}</div>
+          <p className="muted">With the backend connected, these route to ChatGPT / Claude over the live {SHEET_NAME} data; without it, the built-in local analyst answers from the snapshot.</p>
+        </div>
+        <h2>Hands-Free Mode</h2>
+        <div className="card">
+          <div className="btn-row">
+            <button className={"action " + (voiceOn ? "danger" : "")} onClick={toggleVoice}>
+              {voiceOn ? "Stop continuous voice" : "Start continuous voice"}
+            </button>
+          </div>
+          <p className="muted">Voice commands stay active continuously and answer out loud:</p>
+          <ul className="muted">
+            {VOICE_COMMANDS.map(([c]) => <li key={c}>“{c}”</li>)}
+          </ul>
+          <div className="voice-log">
+            {voiceLog.map((v, i) => <div key={i}><strong>{v.at}</strong> — “{v.heard}” → {v.reply}</div>)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <header className="app">
+        <div>
+          <div className="brand">PawnTrack Forecasting</div>
+          <h1>Financial command center</h1>
+        </div>
+        <div className={"status-line" + (liveConnected ? " live" : "")}>{statusLine}</div>
+      </header>
+
+      <div className="stat-grid">
+        {stats.map((s) => (
+          <div key={s.label} className={`stat ${s.cls}`}><span>{s.label}</span><strong>{s.value}</strong></div>
+        ))}
+      </div>
+
+      <nav className="tabs">
+        {TABS.map((t) => (
+          <button key={t} className={t === tab ? "active" : ""} onClick={() => setTab(t)}>{t}</button>
+        ))}
+      </nav>
+
+      {notice && <p className="notice">{notice}</p>}
+
+      {tab === "Growth" && <GrowthTab />}
+      {tab === "Collections" && <CollectionsTab />}
+      {tab === "Cash" && <CashTab />}
+      {tab === "Profit" && <ProfitTab />}
+      {tab === "Inventory" && <InventoryTab />}
+      {tab === "Active Pawns" && <ActivePawnsTab />}
+      {tab === "Loans" && <LoansTab />}
+      {tab === "Live" && <LiveTab />}
+      {tab === "AI" && <AiTab />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
